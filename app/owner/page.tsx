@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import TonightOffer from "./TonightOffer";
+import PlaceSearch from "@/components/PlaceSearch";
 
-const TOWNS = ["Manali", "Kasol", "Shimla", "Dharamshala", "Mussoorie", "Rishikesh"];
+
 
 const TYPES = [
   { value: "room", label: "Room", emoji: "🛏️", from: "#D9B39A", to: "#A65A35" },
@@ -37,7 +38,7 @@ export default function OwnerPage() {
 
   const [name, setName] = useState("");
   const [type, setType] = useState("room");
-  const [town, setTown] = useState("Manali");
+    const [town, setTown] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [price, setPrice] = useState("");
@@ -64,6 +65,10 @@ export default function OwnerPage() {
 
   async function addProperty(e: React.FormEvent) {
     e.preventDefault();
+    if (!town) {
+      setError("Please pick your town from the suggestions.");
+      return;
+    }
     setSaving(true);
     setError("");
     const { data, error } = await supabase
@@ -143,14 +148,17 @@ export default function OwnerPage() {
           </label>
 
           <div className="grid sm:grid-cols-2 gap-4">
-            <label className="block">
+            <div className="block">
               <span className="text-sm font-semibold">Town</span>
-              <select value={town} onChange={(e) => setTown(e.target.value)} className={`mt-1 ${inputClass} bg-white`}>
-                {TOWNS.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </label>
+              <div className="mt-1">
+                <PlaceSearch
+                  placeholder="Start typing, e.g. Kasol"
+                  onSelect={(p) => setTown(p.name)}
+                  onType={() => setTown("")}
+                  inputClassName={inputClass}
+                />
+            </div>
+            </div>
             <label className="block">
               <span className="text-sm font-semibold">Phone</span>
               <input required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="10-digit mobile" className={`mt-1 ${inputClass}`} />

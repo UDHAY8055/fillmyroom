@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import BookingRequests from "./BookingRequests";
+import { nightDate } from "@/lib/night";
 
 type Offer = {
   id: string;
@@ -11,10 +12,10 @@ type Offer = {
   latest_checkin: string;
 };
 
-const CHECKIN_TIMES = ["10:00 PM", "11:00 PM", "11:59 PM", "1:00 AM", "2:00 AM"];
+const CHECKIN_TIMES = ["10:00 PM", "11:00 PM", "11:59 PM", "1:00 AM", "2:00 AM", "3:00 AM", "4:00 AM"];
 
 function todayIST() {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  return nightDate();
 }
 
 const rupees = (n: number) => "₹" + n.toLocaleString("en-IN");
@@ -91,7 +92,7 @@ export default function TonightOffer({
       >
         <div>
           <h2 className="text-xl font-semibold">Room still empty tonight? 🌙</h2>
-          <p className="text-sm text-muted">Post it now. It disappears automatically at midnight.</p>
+          <p className="text-sm text-muted">Stays live until 6 AM, for guests arriving after midnight.</p>
         </div>
 
         <div>

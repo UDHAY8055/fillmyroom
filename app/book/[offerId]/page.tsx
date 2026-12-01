@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { nightDate, stayDates } from "@/lib/night";
 
 type Offer = {
   id: string;
   price: number;
   rooms_left: number;
   latest_checkin: string;
+  offer_date: string;
   properties: {
     name: string;
     property_type: string;
@@ -27,7 +29,10 @@ const TYPE_STYLE: Record<string, { emoji: string; label: string; from: string; t
   villa: { emoji: "🏰", label: "Villa", from: "#B9A6C2", to: "#6B5A78" },
 };
 
-const ARRIVAL_TIMES = ["9:00 PM", "10:00 PM", "11:00 PM", "12:00 AM", "1:00 AM", "2:00 AM"];
+const ARRIVAL_TIMES = [
+  "9:00 PM", "10:00 PM", "11:00 PM", "12:00 AM",
+  "1:00 AM", "2:00 AM", "3:00 AM", "4:00 AM",
+];
 
 const rupees = (n: number) => "₹" + n.toLocaleString("en-IN");
 
@@ -45,7 +50,7 @@ export default function BookPage() {
     supabase
       .from("tonight_offers")
       .select(
-        "id, price, rooms_left, latest_checkin, properties(name, property_type, town, address, normal_price, max_guests)"
+        "id, price, rooms_left, latest_checkin, offer_date, properties(name, property_type, town, address, normal_price, max_guests)"
       )
       .eq("id", offerId)
       .maybeSingle()
@@ -79,13 +84,13 @@ export default function BookPage() {
     );
   }
 
-  // Not available
-  if (offer === null || offer.rooms_left < 1) {
+  // Not available (booked, removed, or that night is over)
+  if (offer === null || offer.rooms_left < 1 || offer.offer_date !== nightDate()) {
     return (
       <main className="max-w-xl mx-auto px-5 py-16 w-full text-center">
         <div className="text-4xl">😕</div>
         <h1 className="mt-3 text-2xl font-bold">This room is no longer available</h1>
-        <p className="mt-1 text-muted">Someone booked it first, or the owner removed it.</p>
+        <p className="mt-1 text-muted">Someone booked it first, the owner removed it, or that night is over.</p>
         <Link
           href="/"
           className="inline-block mt-6 bg-clay hover:bg-clay-dark text-white font-semibold rounded-xl px-5 py-3 transition"
@@ -99,6 +104,7 @@ export default function BookPage() {
   const p = offer.properties;
   const s = TYPE_STYLE[p.property_type] ?? TYPE_STYLE.room;
   const off = Math.round((1 - offer.price / p.normal_price) * 100);
+  const stay = stayDates(offer.offer_date);
 
   // Success
   if (bookingId) {
@@ -116,8 +122,16 @@ export default function BookPage() {
               <span className="font-semibold">{bookingId.slice(0, 8).toUpperCase()}</span>
             </div>
             <div className="flex justify-between text-sm">
+              <span className="text-muted">Stay</span>
+              <span className="font-semibold">Night of {stay.checkIn}</span>
+            </div>
+            <div className="flex justify-between text-sm">
               <span className="text-muted">Arriving around</span>
               <span className="font-semibold">{arrival}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted">Check out by</span>
+              <span className="font-semibold">11 AM, {stay.checkOut}</span>
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-muted">Pay at property</span>
@@ -136,8 +150,8 @@ export default function BookPage() {
   // Listing + booking box
   return (
     <main className="max-w-5xl mx-auto px-5 py-8 w-full">
-      <Link href={`/tonight/${p.town.toLowerCase()}`} className="text-sm text-muted hover:text-ink">
-        ← Tonight in {p.town}
+      <Link href="/" className="text-sm text-muted hover:text-ink">
+        ← Back
       </Link>
       <h1 className="mt-3 text-3xl font-bold tracking-tight">{p.name}</h1>
       <p className="mt-1 text-muted">
@@ -169,7 +183,14 @@ export default function BookPage() {
               <span className="text-2xl">🌙</span>
               <div>
                 <h3 className="font-semibold">Late check-in until {offer.latest_checkin}</h3>
-                <p className="text-sm text-muted">Made for travellers arriving late tonight.</p>
+                <p className="text-sm text-muted">Made for travellers arriving late, even after midnight.</p>
+              </div>
+            </div>
+            <div className="flex gap-4">
+              <span className="text-2xl">🧳</span>
+              <div>
+                <h3 className="font-semibold">Check out by 11 AM, {stay.checkOut}</h3>
+                <p className="text-sm text-muted">You pay for the night of {stay.checkIn}, whatever time you arrive.</p>
               </div>
             </div>
             <div className="flex gap-4">
@@ -200,7 +221,14 @@ export default function BookPage() {
             <span className="text-muted">night</span>
           </p>
 
-          <div className="mt-5 rounded-xl border border-gray-300 overflow-hidden">
+          <div className="mt-4 rounded-xl bg-clay-light px-4 py-3 text-sm">
+            <p>
+              <span className="font-semibold">Night of {stay.checkIn}</span> · check in anytime
+            </p>
+            <p className="text-muted">Check out by 11 AM, {stay.checkOut}</p>
+          </div>
+
+          <div className="mt-4 rounded-xl border border-gray-300 overflow-hidden">
             <label className="block px-4 py-2 border-b border-gray-300">
               <span className="block text-[11px] font-bold uppercase tracking-wide">Your name</span>
               <input
