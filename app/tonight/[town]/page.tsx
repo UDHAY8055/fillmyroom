@@ -1,30 +1,42 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
 import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
-// Today's date in India time, like "2026-12-01"
+type Offer = {
+  id: string;
+  price: number;
+  rooms_left: number;
+  latest_checkin: string;
+  properties: {
+    name: string;
+    property_type: string;
+    town: string;
+    address: string;
+    normal_price: number;
+    max_guests: number;
+  };
+};
+
+const TYPE_STYLE: Record<string, { emoji: string; label: string; from: string; to: string }> = {
+  room: { emoji: "🛏️", label: "Room", from: "#D9B39A", to: "#A65A35" },
+  homestay: { emoji: "🏡", label: "Homestay", from: "#C9B48F", to: "#7A6142" },
+  farmhouse: { emoji: "🌾", label: "Farmhouse", from: "#A9B88A", to: "#5E7044" },
+  villa: { emoji: "🏰", label: "Villa", from: "#B9A6C2", to: "#6B5A78" },
+};
+
 function todayIST() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 }
 
-const TYPE_LABEL: Record<string, string> = {
-  room: "Room",
-  homestay: "Homestay",
-  farmhouse: "Whole farmhouse",
-  villa: "Whole villa",
-};
+const rupees = (n: number) => "₹" + n.toLocaleString("en-IN");
 
-export default function TonightInTown() {
-  const params = useParams<{ town: string }>();
-  // "manali" -> "Manali"
-  const town = params.town.charAt(0).toUpperCase() + params.town.slice(1);
-
-  const [offers, setOffers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+export default function TonightPage() {
+  const { town } = useParams<{ town: string }>();
+  const townName = town.charAt(0).toUpperCase() + town.slice(1);
+  const [offers, setOffers] = useState<Offer[] | null>(null);
 
   useEffect(() => {
     supabase
@@ -33,79 +45,92 @@ export default function TonightInTown() {
         "id, price, rooms_left, latest_checkin, properties!inner(name, property_type, town, address, normal_price, max_guests)"
       )
       .eq("offer_date", todayIST())
-      .eq("properties.town", town)
+      .eq("properties.town", townName)
       .gt("rooms_left", 0)
-      .order("price", { ascending: true })
-      .then(({ data, error }) => {
-        if (error) setError(error.message);
-        setOffers(data ?? []);
-        setLoading(false);
-      });
-  }, [town]);
+      .order("price")
+      .then(({ data }) => setOffers((data ?? []) as unknown as Offer[]));
+  }, [townName]);
 
   return (
-    <main className="min-h-screen w-full max-w-3xl mx-auto p-6 flex flex-col gap-6">
-      <Link href="/" className="text-sm text-gray-500">
-        ← FillMyRoom
+    <main className="max-w-6xl mx-auto px-5 py-8 w-full">
+      <Link href="/" className="text-sm text-muted hover:text-ink">
+        ← All towns
       </Link>
+      <h1 className="mt-3 text-3xl font-bold tracking-tight">Tonight in {townName} 🌙</h1>
+      <p className="mt-1 text-muted">
+        {offers === null
+          ? "Finding rooms…"
+          : `${offers.length} ${offers.length === 1 ? "place" : "places"} · pay at the property`}
+      </p>
 
-      <div>
-        <h1 className="text-3xl font-bold">Tonight in {town} 🌙</h1>
-        <p className="text-gray-600">
-          {loading
-            ? "Finding empty rooms…"
-            : `${offers.length} ${offers.length === 1 ? "place" : "places"} still empty tonight`}
-        </p>
-      </div>
-
-      {error && <p className="text-red-600 text-sm">Something went wrong: {error}</p>}
-
-      {!loading && offers.length === 0 && !error && (
-        <div className="border rounded-2xl p-8 text-center text-gray-500">
-          No rooms posted in {town} yet tonight. Check again in a little while.
+      {/* Loading skeleton */}
+      {offers === null && (
+        <div className="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-8">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="animate-pulse">
+              <div className="aspect-[4/3] rounded-2xl bg-gray-100" />
+              <div className="mt-3 h-4 w-2/3 rounded bg-gray-100" />
+              <div className="mt-2 h-4 w-1/3 rounded bg-gray-100" />
+            </div>
+          ))}
         </div>
       )}
 
-      <div className="grid sm:grid-cols-2 gap-4">
-        {offers.map((o) => {
-          const p = o.properties;
-          const whole = p.property_type === "farmhouse" || p.property_type === "villa";
-          const saving = p.normal_price - o.price;
-          return (
-            <div key={o.id} className="border rounded-2xl p-5 flex flex-col gap-2 shadow-sm">
-              <p className="text-xs uppercase tracking-wide text-indigo-600 font-semibold">
-                {TYPE_LABEL[p.property_type] ?? p.property_type}
-              </p>
-              <h2 className="text-lg font-bold">{p.name}</h2>
-              {p.address && <p className="text-sm text-gray-500">{p.address}</p>}
+      {/* Empty */}
+      {offers !== null && offers.length === 0 && (
+        <div className="mt-8 rounded-3xl border border-line p-10 text-center">
+          <div className="text-4xl">🌙</div>
+          <h2 className="mt-3 text-xl font-semibold">No rooms left in {townName} tonight</h2>
+          <p className="mt-1 text-muted">Owners post empty rooms through the evening. Check again soon, or try another town.</p>
+          <Link
+            href="/"
+            className="inline-block mt-5 bg-clay hover:bg-clay-dark text-white font-semibold rounded-xl px-5 py-3 transition"
+          >
+            See other towns
+          </Link>
+        </div>
+      )}
 
-              <p className="mt-1">
-                <span className="text-2xl font-bold">₹{o.price.toLocaleString("en-IN")}</span>{" "}
-                <span className="text-sm text-gray-500 line-through">
-                  ₹{p.normal_price.toLocaleString("en-IN")}
-                </span>
-              </p>
-              {saving > 0 && (
-                <p className="text-sm text-green-700">
-                  You save ₹{saving.toLocaleString("en-IN")}
+      {/* Listings */}
+      {offers !== null && offers.length > 0 && (
+        <div className="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-8">
+          {offers.map((o) => {
+            const p = o.properties;
+            const s = TYPE_STYLE[p.property_type] ?? TYPE_STYLE.room;
+            const off = Math.round((1 - o.price / p.normal_price) * 100);
+            return (
+              <Link key={o.id} href={`/book/${o.id}`} className="group">
+                <div
+                  className="relative aspect-[4/3] rounded-2xl grid place-items-center text-6xl transition group-hover:scale-[1.02]"
+                  style={{ backgroundImage: `linear-gradient(135deg, ${s.from}, ${s.to})` }}
+                >
+                  {s.emoji}
+                  {off > 0 && (
+                    <span className="absolute top-3 left-3 bg-white text-ink text-xs font-semibold rounded-full px-3 py-1 shadow">
+                      {off}% off tonight
+                    </span>
+                  )}
+                  {o.rooms_left <= 2 && p.property_type !== "farmhouse" && p.property_type !== "villa" && (
+                    <span className="absolute bottom-3 left-3 bg-black/60 text-white text-xs font-semibold rounded-full px-3 py-1">
+                      Only {o.rooms_left} left
+                    </span>
+                  )}
+                </div>
+                <h3 className="mt-3 font-semibold truncate">{p.name}</h3>
+                <p className="text-sm text-muted">
+                  {s.label} · up to {p.max_guests} guests
                 </p>
-              )}
-
-              <p className="text-sm text-gray-600">
-                {whole ? `Up to ${p.max_guests} guests` : `${o.rooms_left} room(s) left`} · Check
-                in by {o.latest_checkin}
-              </p>
-
-              <Link
-                href={`/book/${o.id}`}
-                className="mt-2 bg-indigo-600 text-white text-center rounded-lg py-3 font-semibold"
-              >
-                Request to book
+                <p className="text-sm text-muted">Check in by {o.latest_checkin}</p>
+                <p className="mt-1">
+                  <span className="font-semibold">{rupees(o.price)}</span>{" "}
+                  <span className="text-sm text-muted line-through">{rupees(p.normal_price)}</span>{" "}
+                  <span className="text-sm">night</span>
+                </p>
               </Link>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </main>
   );
 }

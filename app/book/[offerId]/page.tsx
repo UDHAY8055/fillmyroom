@@ -1,47 +1,62 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
 import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+
+type Offer = {
+  id: string;
+  price: number;
+  rooms_left: number;
+  latest_checkin: string;
+  properties: {
+    name: string;
+    property_type: string;
+    town: string;
+    address: string;
+    normal_price: number;
+    max_guests: number;
+  };
+};
+
+const TYPE_STYLE: Record<string, { emoji: string; label: string; from: string; to: string }> = {
+  room: { emoji: "🛏️", label: "Room", from: "#D9B39A", to: "#A65A35" },
+  homestay: { emoji: "🏡", label: "Homestay", from: "#C9B48F", to: "#7A6142" },
+  farmhouse: { emoji: "🌾", label: "Farmhouse", from: "#A9B88A", to: "#5E7044" },
+  villa: { emoji: "🏰", label: "Villa", from: "#B9A6C2", to: "#6B5A78" },
+};
 
 const ARRIVAL_TIMES = ["9:00 PM", "10:00 PM", "11:00 PM", "12:00 AM", "1:00 AM", "2:00 AM"];
 
-export default function BookRoom() {
+const rupees = (n: number) => "₹" + n.toLocaleString("en-IN");
+
+export default function BookPage() {
   const { offerId } = useParams<{ offerId: string }>();
-
-  const [offer, setOffer] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
+  const [offer, setOffer] = useState<Offer | null | undefined>(undefined);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [arrival, setArrival] = useState("11:00 PM");
   const [sending, setSending] = useState(false);
-  const [message, setMessage] = useState("");
-  const [sentId, setSentId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [bookingId, setBookingId] = useState("");
 
-  // Load the offer the traveller clicked on
   useEffect(() => {
     supabase
       .from("tonight_offers")
       .select(
-        "id, price, rooms_left, latest_checkin, properties!inner(name, property_type, town, address, normal_price, max_guests)"
+        "id, price, rooms_left, latest_checkin, properties(name, property_type, town, address, normal_price, max_guests)"
       )
       .eq("id", offerId)
       .maybeSingle()
-      .then(({ data }) => {
-        setOffer(data);
-        setLoading(false);
-      });
+      .then(({ data }) => setOffer((data as unknown as Offer) ?? null));
   }, [offerId]);
 
-  // Save the booking request
   async function sendRequest(e: React.FormEvent) {
     e.preventDefault();
     setSending(true);
-    setMessage("");
-
-    const id = crypto.randomUUID(); // our own booking ID, so we can show it to the traveller
+    setError("");
+    const id = crypto.randomUUID();
     const { error } = await supabase.from("bookings").insert({
       id,
       offer_id: offerId,
@@ -49,137 +64,194 @@ export default function BookRoom() {
       guest_phone: phone,
       arrival_time: arrival,
     });
-
     setSending(false);
-    if (error) return setMessage(error.message);
-    setSentId(id);
+    if (error) setError("Something went wrong. Please try again.");
+    else setBookingId(id);
   }
 
-  if (loading) return <p className="p-8 text-gray-500">Loading…</p>;
-
-  // Offer not found (removed by owner, or wrong link)
-  if (!offer || offer.rooms_left < 1) {
+  // Loading
+  if (offer === undefined) {
     return (
-      <main className="min-h-screen w-full max-w-md mx-auto p-6 flex flex-col gap-4">
-        <h1 className="text-2xl font-bold">This room is no longer available 😕</h1>
-        <p className="text-gray-600">The owner may have filled it already.</p>
-        <Link href="/" className="text-indigo-600 font-medium">
-          ← See other rooms tonight
+      <main className="max-w-5xl mx-auto px-5 py-8 w-full animate-pulse">
+        <div className="h-8 w-72 rounded bg-gray-100" />
+        <div className="mt-6 aspect-[16/7] rounded-3xl bg-gray-100" />
+      </main>
+    );
+  }
+
+  // Not available
+  if (offer === null || offer.rooms_left < 1) {
+    return (
+      <main className="max-w-xl mx-auto px-5 py-16 w-full text-center">
+        <div className="text-4xl">😕</div>
+        <h1 className="mt-3 text-2xl font-bold">This room is no longer available</h1>
+        <p className="mt-1 text-muted">Someone booked it first, or the owner removed it.</p>
+        <Link
+          href="/"
+          className="inline-block mt-6 bg-clay hover:bg-clay-dark text-white font-semibold rounded-xl px-5 py-3 transition"
+        >
+          Find another room
         </Link>
       </main>
     );
   }
 
   const p = offer.properties;
+  const s = TYPE_STYLE[p.property_type] ?? TYPE_STYLE.room;
+  const off = Math.round((1 - offer.price / p.normal_price) * 100);
 
-  // Request sent successfully
-  if (sentId) {
+  // Success
+  if (bookingId) {
     return (
-      <main className="min-h-screen w-full max-w-md mx-auto p-6 flex flex-col gap-4">
-        <p className="text-5xl">✅</p>
-        <h1 className="text-2xl font-bold">Request sent to {p.name}</h1>
-        <p className="text-gray-600">
-          The owner will confirm shortly. Keep your phone handy: they may call you on {phone}.
-        </p>
-        <div className="border rounded-2xl p-5 flex flex-col gap-1 text-sm">
-          <p>
-            <span className="text-gray-500">Booking ID:</span>{" "}
-            <span className="font-mono font-semibold">{sentId.slice(0, 8).toUpperCase()}</span>
+      <main className="max-w-md mx-auto px-5 py-14 w-full">
+        <div className="rounded-3xl border border-line shadow-[0_6px_20px_rgba(0,0,0,0.08)] p-8 text-center">
+          <div className="text-5xl">✅</div>
+          <h1 className="mt-4 text-2xl font-bold tracking-tight">Request sent to {p.name}</h1>
+          <p className="mt-2 text-muted">
+            The owner will call you on <span className="text-ink font-semibold">{phone}</span> to confirm.
           </p>
-          <p>
-            <span className="text-gray-500">Arriving around:</span> {arrival}
-          </p>
-          <p>
-            <span className="text-gray-500">Pay at the property:</span> ₹
-            {offer.price.toLocaleString("en-IN")}
-          </p>
+          <div className="mt-6 rounded-2xl bg-clay-light p-5 text-left space-y-2">
+            <div className="flex justify-between text-sm">
+              <span className="text-muted">Booking ID</span>
+              <span className="font-semibold">{bookingId.slice(0, 8).toUpperCase()}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted">Arriving around</span>
+              <span className="font-semibold">{arrival}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted">Pay at property</span>
+              <span className="font-semibold text-clay">{rupees(offer.price)}</span>
+            </div>
+          </div>
+          <p className="mt-4 text-xs text-muted">Take a screenshot of this page to show at check-in.</p>
+          <Link href="/" className="inline-block mt-6 text-sm font-semibold underline">
+            Back to home
+          </Link>
         </div>
-        <Link href="/" className="text-indigo-600 font-medium">
-          ← Back to FillMyRoom
-        </Link>
       </main>
     );
   }
 
-  // Booking form
+  // Listing + booking box
   return (
-    <main className="min-h-screen w-full max-w-md mx-auto p-6 flex flex-col gap-6">
-      <Link href={`/tonight/${p.town.toLowerCase()}`} className="text-sm text-gray-500">
+    <main className="max-w-5xl mx-auto px-5 py-8 w-full">
+      <Link href={`/tonight/${p.town.toLowerCase()}`} className="text-sm text-muted hover:text-ink">
         ← Tonight in {p.town}
       </Link>
+      <h1 className="mt-3 text-3xl font-bold tracking-tight">{p.name}</h1>
+      <p className="mt-1 text-muted">
+        {s.label} · {p.town}
+      </p>
 
-      <h1 className="text-2xl font-bold">Request to book</h1>
-
-      {/* Room summary */}
-      <div className="border rounded-2xl p-5 flex flex-col gap-1">
-        <h2 className="text-lg font-bold">{p.name}</h2>
-        <p className="text-sm text-gray-500">
-          {p.town}
-          {p.address ? ` · ${p.address}` : ""}
-        </p>
-        <p className="mt-2">
-          <span className="text-2xl font-bold">₹{offer.price.toLocaleString("en-IN")}</span>{" "}
-          <span className="text-sm text-gray-500 line-through">
-            ₹{p.normal_price.toLocaleString("en-IN")}
+      <div
+        className="relative mt-6 aspect-[16/9] sm:aspect-[16/7] rounded-3xl grid place-items-center text-7xl"
+        style={{ backgroundImage: `linear-gradient(135deg, ${s.from}, ${s.to})` }}
+      >
+        {s.emoji}
+        {off > 0 && (
+          <span className="absolute top-4 left-4 bg-white text-ink text-sm font-semibold rounded-full px-4 py-1.5 shadow">
+            {off}% off tonight
           </span>
-        </p>
-        <p className="text-sm text-gray-600">
-          Tonight only · Check in by {offer.latest_checkin} · Checkout 11:00 AM
-        </p>
+        )}
       </div>
 
-      {/* Traveller details */}
-      <form onSubmit={sendRequest} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Your name
-          <input
-            className="border rounded-lg px-4 py-3"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-        </label>
+      <div className="mt-8 grid md:grid-cols-[1fr_360px] gap-10 items-start">
+        {/* Details */}
+        <div>
+          <h2 className="text-xl font-semibold">
+            {s.label} for up to {p.max_guests} guests
+          </h2>
+          <p className="mt-1 text-muted">📍 {p.address}</p>
 
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Phone number
-          <input
-            className="border rounded-lg px-4 py-3"
-            type="tel"
-            placeholder="10-digit mobile number"
-            pattern="[0-9 +]{10,15}"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            required
-          />
-        </label>
+          <div className="mt-6 border-t border-line pt-6 space-y-5">
+            <div className="flex gap-4">
+              <span className="text-2xl">🌙</span>
+              <div>
+                <h3 className="font-semibold">Late check-in until {offer.latest_checkin}</h3>
+                <p className="text-sm text-muted">Made for travellers arriving late tonight.</p>
+              </div>
+            </div>
+            <div className="flex gap-4">
+              <span className="text-2xl">💵</span>
+              <div>
+                <h3 className="font-semibold">Pay at the property</h3>
+                <p className="text-sm text-muted">No online payment. Pay the owner when you arrive.</p>
+              </div>
+            </div>
+            <div className="flex gap-4">
+              <span className="text-2xl">📞</span>
+              <div>
+                <h3 className="font-semibold">Owner confirms by phone</h3>
+                <p className="text-sm text-muted">You'll get a call to confirm your room.</p>
+              </div>
+            </div>
+          </div>
+        </div>
 
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Arriving around
-          <select
-            className="border rounded-lg px-4 py-3"
-            value={arrival}
-            onChange={(e) => setArrival(e.target.value)}
-          >
-            {ARRIVAL_TIMES.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </label>
-
-        <button
-          type="submit"
-          disabled={sending}
-          className="bg-indigo-600 text-white rounded-lg py-3 font-semibold disabled:opacity-50"
+        {/* Booking box */}
+        <form
+          onSubmit={sendRequest}
+          className="md:sticky md:top-24 rounded-3xl border border-line shadow-[0_6px_20px_rgba(0,0,0,0.10)] p-6"
         >
-          {sending ? "Sending…" : "Send request"}
-        </button>
+          <p>
+            <span className="text-2xl font-bold">{rupees(offer.price)}</span>{" "}
+            <span className="text-muted line-through">{rupees(p.normal_price)}</span>{" "}
+            <span className="text-muted">night</span>
+          </p>
 
-        <p className="text-xs text-gray-500 text-center">
-          No online payment. Pay ₹{offer.price.toLocaleString("en-IN")} at the property.
-        </p>
+          <div className="mt-5 rounded-xl border border-gray-300 overflow-hidden">
+            <label className="block px-4 py-2 border-b border-gray-300">
+              <span className="block text-[11px] font-bold uppercase tracking-wide">Your name</span>
+              <input
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Full name"
+                className="w-full outline-none text-sm py-1"
+              />
+            </label>
+            <label className="block px-4 py-2 border-b border-gray-300">
+              <span className="block text-[11px] font-bold uppercase tracking-wide">Phone</span>
+              <input
+                required
+                type="tel"
+                pattern="[0-9 +]{10,15}"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="10-digit mobile number"
+                className="w-full outline-none text-sm py-1"
+              />
+            </label>
+            <label className="block px-4 py-2">
+              <span className="block text-[11px] font-bold uppercase tracking-wide">Arriving around</span>
+              <select
+                value={arrival}
+                onChange={(e) => setArrival(e.target.value)}
+                className="w-full outline-none text-sm py-1 bg-transparent -ml-1"
+              >
+                {ARRIVAL_TIMES.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </label>
+          </div>
 
-        {message && <p className="text-sm text-red-600">{message}</p>}
-      </form>
+          <button
+            disabled={sending}
+            className="mt-4 w-full bg-clay hover:bg-clay-dark disabled:opacity-60 text-white font-semibold rounded-xl py-3.5 transition"
+          >
+            {sending ? "Sending…" : "Request to book"}
+          </button>
+          <p className="mt-3 text-center text-xs text-muted">You won't be charged now</p>
+          {error && <p className="mt-2 text-center text-sm text-red-600">{error}</p>}
+
+          <div className="mt-5 border-t border-line pt-4 flex justify-between font-semibold">
+            <span>Pay at property</span>
+            <span>{rupees(offer.price)}</span>
+          </div>
+        </form>
+      </div>
     </main>
   );
 }
