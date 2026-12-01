@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import BookingRequests from "./BookingRequests";
 
 type Offer = {
   id: string;
@@ -84,28 +85,48 @@ export default function TonightOffer({
 
   /* ---------- Offer is live ---------- */
   if (offer) {
+    const soldOut = offer.rooms_left < 1;
     return (
-      <div className="border-2 border-indigo-600 bg-indigo-50 rounded-2xl p-6 flex flex-col gap-2">
-        <p className="text-xs uppercase tracking-wide text-indigo-700 font-semibold">
-          Live tonight 🌙
-        </p>
-        <p className="text-3xl font-bold">
-          ₹{offer.price.toLocaleString("en-IN")}{" "}
-          <span className="text-base font-normal text-gray-500">
-            usually ₹{normalPrice.toLocaleString("en-IN")}
-          </span>
-        </p>
-        <p className="text-gray-700">
-          {wholePlace ? "Whole place" : `${offer.rooms_left} room(s) available`} · Check-in
-          until {offer.latest_checkin}
-        </p>
-        <button
-          onClick={removeOffer}
-          className="self-start mt-2 text-sm text-red-600 border border-red-200 rounded-lg px-3 py-1"
+      <div className="flex flex-col gap-4">
+        <div
+          className={`border-2 rounded-2xl p-6 flex flex-col gap-2 ${
+            soldOut ? "border-green-600 bg-green-50" : "border-indigo-600 bg-indigo-50"
+          }`}
         >
-          Remove tonight’s offer
-        </button>
-        {message && <p className="text-sm text-red-600">{message}</p>}
+          <p
+            className={`text-xs uppercase tracking-wide font-semibold ${
+              soldOut ? "text-green-700" : "text-indigo-700"
+            }`}
+          >
+            {soldOut ? "Filled for tonight 🎉" : "Live tonight 🌙"}
+          </p>
+          <p className="text-3xl font-bold">
+            ₹{offer.price.toLocaleString("en-IN")}{" "}
+            <span className="text-base font-normal text-gray-500">
+              usually ₹{normalPrice.toLocaleString("en-IN")}
+            </span>
+          </p>
+          <p className="text-gray-700">
+            {soldOut
+              ? "All rooms booked. Travellers no longer see this offer."
+              : `${wholePlace ? "Whole place" : `${offer.rooms_left} room(s) available`} · Check-in until ${offer.latest_checkin}`}
+          </p>
+          {!soldOut && (
+            <button
+              onClick={removeOffer}
+              className="self-start mt-2 text-sm text-red-600 border border-red-200 rounded-lg px-3 py-1"
+            >
+              Remove tonight’s offer
+            </button>
+          )}
+          {message && <p className="text-sm text-red-600">{message}</p>}
+        </div>
+
+        <BookingRequests
+          offerId={offer.id}
+          roomsLeft={offer.rooms_left}
+          onRoomsLeftChange={(n) => setOffer({ ...offer, rooms_left: n })}
+        />
       </div>
     );
   }
