@@ -1,15 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 type Booking = {
   id: string;
   guest_name: string;
   guest_phone: string;
-  arrival_time: string | null;
+  arrival_time: string;
   status: "pending" | "confirmed" | "rejected";
   created_at: string;
+};
+
+const STATUS_STYLE = {
+  pending: { label: "Waiting", cls: "bg-amber-50 text-amber-700" },
+  confirmed: { label: "Confirmed", cls: "bg-green-50 text-green-700" },
+  rejected: { label: "Declined", cls: "bg-gray-100 text-muted" },
 };
 
 export default function BookingRequests({
@@ -19,131 +25,126 @@ export default function BookingRequests({
 }: {
   offerId: string;
   roomsLeft: number;
-  onRoomsLeftChange: (rooms: number) => void;
+  onRoomsLeftChange: (n: number) => void;
 }) {
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [busyId, setBusyId] = useState("");
+  const [error, setError] = useState("");
 
-  async function load() {
-    const { data, error } = await supabase
+  const load = useCallback(async () => {
+    const { data } = await supabase
       .from("bookings")
-      .select("*")
+      .select("id, guest_name, guest_phone, arrival_time, status, created_at")
       .eq("offer_id", offerId)
-      .order("created_at", { ascending: true });
-    if (error) setMessage(error.message);
-    setBookings(data ?? []);
-    setLoading(false);
-  }
+      .order("created_at");
+    setBookings((data as Booking[]) ?? []);
+  }, [offerId]);
 
   useEffect(() => {
     load();
-  }, [offerId]);
+  }, [load]);
 
   async function accept(b: Booking) {
-    if (roomsLeft < 1) return setMessage("No rooms left tonight.");
+    if (roomsLeft < 1) return;
     setBusyId(b.id);
-    setMessage("");
-
-    // 1. Mark the booking as confirmed
-    const { error: e1 } = await supabase
-      .from("bookings")
-      .update({ status: "confirmed" })
-      .eq("id", b.id);
-    if (e1) {
-      setBusyId(null);
-      return setMessage(e1.message);
-    }
-
-    // 2. One less room available tonight
-    const newRooms = roomsLeft - 1;
-    const { error: e2 } = await supabase
-      .from("tonight_offers")
-      .update({ rooms_left: newRooms })
-      .eq("id", offerId);
-    setBusyId(null);
-    if (e2) return setMessage(e2.message);
-
-    onRoomsLeftChange(newRooms);
-    setBookings((prev) => prev.map((x) => (x.id === b.id ? { ...x, status: "confirmed" } : x)));
+    setError("");
+    const { error: e1 } = await supabase.from("bookings").update({ status: "confirmed" }).eq("id", b.id);
+    if (!e1) {
+      const { error: e2 } = await supabase
+        .from("tonight_offers")
+        .update({ rooms_left: roomsLeft - 1 })
+        .eq("id", offerId);
+      if (e2) setError(e2.message);
+      else onRoomsLeftChange(roomsLeft - 1);
+    } else setError(e1.message);
+    setBusyId("");
+    load();
   }
 
   async function decline(b: Booking) {
     setBusyId(b.id);
-    setMessage("");
-    const { error } = await supabase
-      .from("bookings")
-      .update({ status: "rejected" })
-      .eq("id", b.id);
-    setBusyId(null);
-    if (error) return setMessage(error.message);
-    setBookings((prev) => prev.map((x) => (x.id === b.id ? { ...x, status: "rejected" } : x)));
+    setError("");
+    const { error } = await supabase.from("bookings").update({ status: "rejected" }).eq("id", b.id);
+    if (error) setError(error.message);
+    setBusyId("");
+    load();
   }
 
+  const waiting = bookings?.filter((b) => b.status === "pending").length ?? 0;
+
   return (
-    <div className="border rounded-2xl p-6 flex flex-col gap-4">
-      <div className="flex justify-between items-center">
-        <h3 className="text-lg font-bold">Booking requests</h3>
-        <button onClick={load} className="text-sm text-indigo-600 border rounded-lg px-3 py-1">
-          Refresh
+    <div className="rounded-3xl border border-line shadow-[0_6px_20px_rgba(0,0,0,0.06)] p-6">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-semibold">Booking requests</h2>
+          <p className="text-sm text-muted">
+            {bookings === null ? "Loading…" : waiting > 0 ? `${waiting} waiting for you` : "No new requests"}
+          </p>
+        </div>
+        <button
+          onClick={load}
+          className="text-sm font-semibold rounded-full border border-gray-300 px-4 py-2 hover:bg-gray-50"
+        >
+          ↻ Refresh
         </button>
       </div>
 
-      {loading && <p className="text-gray-500 text-sm">Loading requests…</p>}
+      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
 
-      {!loading && bookings.length === 0 && (
-        <p className="text-gray-500 text-sm">
-          No requests yet. Travellers can see your room now; requests will appear here.
-        </p>
+      {bookings !== null && bookings.length === 0 && (
+        <div className="mt-5 rounded-2xl bg-gray-50 p-6 text-center text-sm text-muted">
+          No requests yet. Travellers arriving late will see your room now. Tap Refresh to check.
+        </div>
       )}
 
-      {bookings.map((b) => (
-        <div key={b.id} className="border rounded-xl p-4 flex flex-col gap-2">
-          <div className="flex justify-between items-start gap-2">
-            <div>
-              <p className="font-semibold">{b.guest_name}</p>
-              <p className="text-sm text-gray-600">
-                Arriving around {b.arrival_time ?? "—"} ·{" "}
-                <a href={`tel:${b.guest_phone}`} className="text-indigo-600 underline">
-                  {b.guest_phone}
+      <div className="mt-5 space-y-3">
+        {bookings?.map((b) => {
+          const s = STATUS_STYLE[b.status];
+          return (
+            <div key={b.id} className="rounded-2xl border border-line p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 shrink-0 rounded-full bg-clay-light text-clay font-bold grid place-items-center">
+                    {b.guest_name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-semibold truncate">{b.guest_name}</h3>
+                    <p className="text-sm text-muted">Arriving around {b.arrival_time}</p>
+                  </div>
+                </div>
+                <span className={`shrink-0 text-xs font-semibold rounded-full px-3 py-1 ${s.cls}`}>{s.label}</span>
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <a
+                  href={`tel:${b.guest_phone}`}
+                  className="text-sm font-semibold rounded-xl border border-gray-300 px-4 py-2 hover:bg-gray-50"
+                >
+                  📞 {b.guest_phone}
                 </a>
-              </p>
+                {b.status === "pending" && (
+                  <>
+                    <button
+                      onClick={() => accept(b)}
+                      disabled={busyId === b.id || roomsLeft < 1}
+                      className="text-sm font-semibold rounded-xl bg-clay hover:bg-clay-dark disabled:opacity-50 text-white px-4 py-2 transition"
+                    >
+                      {roomsLeft < 1 ? "No rooms left" : "Accept"}
+                    </button>
+                    <button
+                      onClick={() => decline(b)}
+                      disabled={busyId === b.id}
+                      className="text-sm font-semibold rounded-xl border border-gray-300 px-4 py-2 hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      Decline
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
-            {b.status === "confirmed" && (
-              <span className="text-xs font-semibold bg-green-100 text-green-800 rounded-full px-3 py-1">
-                Confirmed
-              </span>
-            )}
-            {b.status === "rejected" && (
-              <span className="text-xs font-semibold bg-gray-100 text-gray-600 rounded-full px-3 py-1">
-                Declined
-              </span>
-            )}
-          </div>
-
-          {b.status === "pending" && (
-            <div className="flex gap-2">
-              <button
-                onClick={() => accept(b)}
-                disabled={busyId === b.id || roomsLeft < 1}
-                className="flex-1 bg-indigo-600 text-white rounded-lg py-2 font-semibold disabled:opacity-40"
-              >
-                Accept
-              </button>
-              <button
-                onClick={() => decline(b)}
-                disabled={busyId === b.id}
-                className="flex-1 border rounded-lg py-2 font-semibold disabled:opacity-40"
-              >
-                Decline
-              </button>
-            </div>
-          )}
-        </div>
-      ))}
-
-      {message && <p className="text-sm text-red-600">{message}</p>}
+          );
+        })}
+      </div>
     </div>
   );
 }

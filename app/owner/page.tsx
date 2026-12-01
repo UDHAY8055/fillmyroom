@@ -1,81 +1,71 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import TonightOffer from "./TonightOffer";
+
+const TOWNS = ["Manali", "Kasol", "Shimla", "Dharamshala", "Mussoorie", "Rishikesh"];
+
+const TYPES = [
+  { value: "room", label: "Room", emoji: "🛏️", from: "#D9B39A", to: "#A65A35" },
+  { value: "homestay", label: "Homestay", emoji: "🏡", from: "#C9B48F", to: "#7A6142" },
+  { value: "farmhouse", label: "Farmhouse", emoji: "🌾", from: "#A9B88A", to: "#5E7044" },
+  { value: "villa", label: "Villa", emoji: "🏰", from: "#B9A6C2", to: "#6B5A78" },
+];
 
 type Property = {
   id: string;
   name: string;
   property_type: string;
   town: string;
-  address: string | null;
+  address: string;
   phone: string;
   normal_price: number;
   max_guests: number;
   approved: boolean;
 };
 
-const TYPES = [
-  { value: "room", label: "Room (hotel / guesthouse)" },
-  { value: "homestay", label: "Homestay" },
-  { value: "farmhouse", label: "Farmhouse (whole place)" },
-  { value: "villa", label: "Villa (whole place)" },
-];
+const inputClass =
+  "w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-ink";
 
-const TOWNS = ["Manali", "Kasol", "Shimla", "Dharamshala", "Mussoorie", "Rishikesh"];
-
-const input = "border rounded-lg px-4 py-3 w-full";
-
-export default function OwnerHome() {
+export default function OwnerPage() {
   const router = useRouter();
-  const [userId, setUserId] = useState<string | null>(null);
   const [email, setEmail] = useState("");
-  const [property, setProperty] = useState<Property | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [userId, setUserId] = useState("");
+  const [property, setProperty] = useState<Property | null | undefined>(undefined);
 
-  // Form fields
   const [name, setName] = useState("");
-  const [type, setType] = useState("homestay");
+  const [type, setType] = useState("room");
   const [town, setTown] = useState("Manali");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [price, setPrice] = useState("");
   const [guests, setGuests] = useState("2");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
 
-  // 1. Check login, then load this owner's property (if any)
   useEffect(() => {
-    async function load() {
-      const { data } = await supabase.auth.getUser();
+    supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) {
-        router.replace("/owner/login");
+        router.push("/owner/login");
         return;
       }
-      setUserId(data.user.id);
       setEmail(data.user.email ?? "");
-
+      setUserId(data.user.id);
       const { data: rows } = await supabase
         .from("properties")
         .select("*")
         .eq("owner_id", data.user.id)
         .limit(1);
-
-      setProperty(rows && rows.length > 0 ? rows[0] : null);
-      setLoading(false);
-    }
-    load();
+      setProperty((rows?.[0] as Property) ?? null);
+    });
   }, [router]);
 
-  // 2. Save a new property
-  async function saveProperty(e: React.FormEvent) {
+  async function addProperty(e: React.FormEvent) {
     e.preventDefault();
-    if (!userId) return;
     setSaving(true);
-    setMessage("");
-
+    setError("");
     const { data, error } = await supabase
       .from("properties")
       .insert({
@@ -83,163 +73,158 @@ export default function OwnerHome() {
         name,
         property_type: type,
         town,
-        address: address || null,
+        address,
         phone,
         normal_price: Number(price),
         max_guests: Number(guests),
       })
       .select()
       .single();
-
     setSaving(false);
-    if (error) return setMessage(error.message);
-    setProperty(data);
+    if (error) setError(error.message);
+    else setProperty(data as Property);
   }
 
   async function logOut() {
     await supabase.auth.signOut();
-    router.replace("/owner/login");
+    router.push("/");
   }
 
-  if (loading) return <p className="p-8 text-gray-500">Loading…</p>;
-
   return (
-    <main className="min-h-screen w-full p-8 max-w-2xl mx-auto flex flex-col gap-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold">FillMyRoom · Owner</h1>
-        <button onClick={logOut} className="text-sm text-gray-600 border rounded-lg px-3 py-1">
+    <main className="max-w-2xl mx-auto px-5 py-8 w-full">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Your property</h1>
+          <p className="mt-1 text-sm text-muted">{email}</p>
+        </div>
+        <button
+          onClick={logOut}
+          className="text-sm font-semibold rounded-full border border-gray-300 px-4 py-2 hover:bg-gray-50"
+        >
           Log out
         </button>
       </div>
-      <p className="text-gray-600">Welcome, {email} 👋</p>
 
-      {property ? (
-        /* ---------- Owner already has a property ---------- */
-        <div className="border rounded-2xl p-6 flex flex-col gap-2">
-          <p className="text-xs uppercase tracking-wide text-indigo-600 font-semibold">
-            {TYPES.find((t) => t.value === property.property_type)?.label}
-          </p>
-          <h2 className="text-xl font-bold">{property.name}</h2>
-          <p className="text-gray-600">
-            {property.town}
-            {property.address ? ` · ${property.address}` : ""}
-          </p>
-          <p className="text-gray-600">
-            Usual price ₹{property.normal_price.toLocaleString("en-IN")} / night · Up to{" "}
-            {property.max_guests} guests
-          </p>
-          <p className="text-gray-600">Phone: {property.phone}</p>
+      {/* Loading */}
+      {property === undefined && (
+        <div className="mt-8 h-40 rounded-3xl bg-gray-100 animate-pulse" />
+      )}
 
-          {property.approved ? (
-            <div className="mt-4">
+      {/* Add property form */}
+      {property === null && (
+        <form onSubmit={addProperty} className="mt-8 space-y-6">
+          <div>
+            <h2 className="text-xl font-semibold">Tell us about your place</h2>
+            <p className="text-sm text-muted">You only do this once.</p>
+          </div>
+
+          <div>
+            <p className="text-sm font-semibold mb-2">What kind of place is it?</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {TYPES.map((t) => (
+                <button
+                  type="button"
+                  key={t.value}
+                  onClick={() => setType(t.value)}
+                  className={`rounded-2xl border p-4 text-left transition ${
+                    type === t.value ? "border-ink border-2 bg-gray-50" : "border-gray-300 hover:border-ink"
+                  }`}
+                >
+                  <div className="text-2xl">{t.emoji}</div>
+                  <div className="mt-2 text-sm font-semibold">{t.label}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="block">
+            <span className="text-sm font-semibold">Property name</span>
+            <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Pine View Homestay" className={`mt-1 ${inputClass}`} />
+          </label>
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            <label className="block">
+              <span className="text-sm font-semibold">Town</span>
+              <select value={town} onChange={(e) => setTown(e.target.value)} className={`mt-1 ${inputClass} bg-white`}>
+                {TOWNS.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-sm font-semibold">Phone</span>
+              <input required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="10-digit mobile" className={`mt-1 ${inputClass}`} />
+            </label>
+          </div>
+
+          <label className="block">
+            <span className="text-sm font-semibold">Address / landmark</span>
+            <input required value={address} onChange={(e) => setAddress(e.target.value)} placeholder="e.g. Near Hadimba Temple" className={`mt-1 ${inputClass}`} />
+          </label>
+
+          <div className="grid grid-cols-2 gap-4">
+            <label className="block">
+              <span className="text-sm font-semibold">Usual price / night (₹)</span>
+              <input required type="number" min="100" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="2000" className={`mt-1 ${inputClass}`} />
+            </label>
+            <label className="block">
+              <span className="text-sm font-semibold">Max guests</span>
+              <input required type="number" min="1" value={guests} onChange={(e) => setGuests(e.target.value)} className={`mt-1 ${inputClass}`} />
+            </label>
+          </div>
+
+          {error && <p className="text-sm text-red-600">{error}</p>}
+
+          <button
+            disabled={saving}
+            className="w-full bg-clay hover:bg-clay-dark disabled:opacity-60 text-white font-semibold rounded-xl py-3.5 transition"
+          >
+            {saving ? "Saving…" : "Save property"}
+          </button>
+        </form>
+      )}
+
+      {/* Property card */}
+      {property && (() => {
+        const t = TYPES.find((x) => x.value === property.property_type) ?? TYPES[0];
+        return (
+          <div className="mt-8 space-y-6">
+            <div className="rounded-3xl border border-line shadow-[0_6px_20px_rgba(0,0,0,0.06)] p-5 flex gap-5 items-center">
+              <div
+                className="w-24 h-24 shrink-0 rounded-2xl grid place-items-center text-4xl"
+                style={{ backgroundImage: `linear-gradient(135deg, ${t.from}, ${t.to})` }}
+              >
+                {t.emoji}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wide text-clay">{t.label}</p>
+                <h2 className="text-xl font-semibold truncate">{property.name}</h2>
+                <p className="text-sm text-muted truncate">
+                  {property.town} · {property.address}
+                </p>
+                <p className="text-sm text-muted">
+                  Usually ₹{property.normal_price.toLocaleString("en-IN")} / night · up to {property.max_guests} guests
+                </p>
+              </div>
+            </div>
+
+            {property.approved ? (
               <TonightOffer
                 propertyId={property.id}
                 normalPrice={property.normal_price}
                 wholePlace={property.property_type === "farmhouse" || property.property_type === "villa"}
               />
-            </div>
-          ) : (
-            <p className="mt-2 rounded-lg bg-amber-50 text-amber-800 px-4 py-3 text-sm">
-              Waiting for approval ⏳ FillMyRoom will check your property before it goes live.
-            </p>
-          )}
-        </div>
-      ) : (
-        /* ---------- No property yet: show the form ---------- */
-        <form onSubmit={saveProperty} className="border rounded-2xl p-6 flex flex-col gap-4">
-          <h2 className="text-xl font-bold">Add your property</h2>
-
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Property name
-            <input
-              className={input}
-              placeholder="e.g. Pine View Homestay"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </label>
-
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Type
-            <select className={input} value={type} onChange={(e) => setType(e.target.value)}>
-              {TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Town
-            <select className={input} value={town} onChange={(e) => setTown(e.target.value)}>
-              {TOWNS.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Address / landmark
-            <input
-              className={input}
-              placeholder="e.g. Near Manu Temple, Old Manali"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-            />
-          </label>
-
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Phone (for guests after booking)
-            <input
-              className={input}
-              type="tel"
-              placeholder="e.g. 98765 43210"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              required
-            />
-          </label>
-
-          <div className="grid grid-cols-2 gap-4">
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              Usual price / night (₹)
-              <input
-                className={input}
-                type="number"
-                min={100}
-                placeholder="2500"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                required
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              Max guests
-              <input
-                className={input}
-                type="number"
-                min={1}
-                value={guests}
-                onChange={(e) => setGuests(e.target.value)}
-                required
-              />
-            </label>
+            ) : (
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 p-5">
+                <h3 className="font-semibold">Waiting for approval ⏳</h3>
+                <p className="mt-1 text-sm text-muted">
+                  We'll check your property and approve it soon. Then you can post tonight's empty rooms.
+                </p>
+              </div>
+            )}
           </div>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="bg-indigo-600 text-white rounded-lg py-3 font-semibold disabled:opacity-50"
-          >
-            {saving ? "Saving…" : "Save property"}
-          </button>
-
-          {message && <p className="text-sm text-red-600">{message}</p>}
-        </form>
-      )}
+        );
+      })()}
     </main>
   );
 }

@@ -1,87 +1,110 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { supabase } from "@/lib/supabase";
+
+const inputClass =
+  "w-full outline-none text-sm py-1 bg-transparent";
 
 export default function OwnerLogin() {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true);
+    setBusy(true);
+    setError("");
     setMessage("");
 
     if (mode === "signup") {
       const { data, error } = await supabase.auth.signUp({ email, password });
-      setLoading(false);
-      if (error) return setMessage(error.message);
-      if (!data.session) return setMessage("Check your email to confirm your account.");
+      setBusy(false);
+      if (error) return setError(error.message);
+      if (data.session) router.push("/owner");
+      else setMessage("Check your email to confirm your account, then log in.");
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
-      setLoading(false);
-      if (error) return setMessage(error.message);
+      setBusy(false);
+      if (error) return setError(error.message);
+      router.push("/owner");
     }
-
-    router.push("/owner");
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center p-6 bg-gray-50">
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-sm bg-white rounded-2xl shadow-sm border p-8 flex flex-col gap-4"
-      >
-        <h1 className="text-2xl font-bold">FillMyRoom for owners</h1>
-        <p className="text-gray-500 text-sm">
-          {mode === "login"
-            ? "Log in to post tonight’s empty rooms."
-            : "Create your owner account."}
-        </p>
+    <main className="w-full px-5 py-12">
+      <div className="max-w-md mx-auto rounded-3xl border border-line shadow-[0_6px_20px_rgba(0,0,0,0.08)]">
+        <div className="border-b border-line py-4 text-center font-semibold">
+          {mode === "login" ? "Log in" : "Sign up"}
+        </div>
 
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          className="border rounded-lg px-4 py-3"
-        />
-        <input
-          type="password"
-          placeholder="Password (at least 6 characters)"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          minLength={6}
-          className="border rounded-lg px-4 py-3"
-        />
+        <form onSubmit={submit} className="p-6">
+          <h1 className="text-2xl font-bold tracking-tight">
+            {mode === "login" ? "Welcome back, host" : "Fill your empty rooms"}
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            {mode === "login"
+              ? "Log in to post tonight's room and see requests."
+              : "Create an owner account. It takes 1 minute."}
+          </p>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="bg-indigo-600 text-white rounded-lg py-3 font-semibold disabled:opacity-50"
-        >
-          {loading ? "Please wait…" : mode === "login" ? "Log in" : "Sign up"}
-        </button>
+          <div className="mt-6 rounded-xl border border-gray-300 overflow-hidden">
+            <label className="block px-4 py-2 border-b border-gray-300">
+              <span className="block text-[11px] font-bold uppercase tracking-wide">Email</span>
+              <input
+                required
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className={inputClass}
+              />
+            </label>
+            <label className="block px-4 py-2">
+              <span className="block text-[11px] font-bold uppercase tracking-wide">Password</span>
+              <input
+                required
+                type="password"
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 6 characters"
+                className={inputClass}
+              />
+            </label>
+          </div>
 
-        {message && <p className="text-sm text-red-600">{message}</p>}
+          {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+          {message && <p className="mt-3 text-sm text-green-700">{message}</p>}
 
-        <button
-          type="button"
-          onClick={() => setMode(mode === "login" ? "signup" : "login")}
-          className="text-sm text-indigo-600"
-        >
-          {mode === "login"
-            ? "New owner? Create an account"
-            : "Already have an account? Log in"}
-        </button>
-      </form>
+          <button
+            disabled={busy}
+            className="mt-5 w-full bg-clay hover:bg-clay-dark disabled:opacity-60 text-white font-semibold rounded-xl py-3.5 transition"
+          >
+            {busy ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}
+          </button>
+
+          <p className="mt-5 text-center text-sm text-muted">
+            {mode === "login" ? "New to fillmyroom? " : "Already have an account? "}
+            <button
+              type="button"
+              onClick={() => {
+                setMode(mode === "login" ? "signup" : "login");
+                setError("");
+                setMessage("");
+              }}
+              className="font-semibold text-ink underline"
+            >
+              {mode === "login" ? "Sign up" : "Log in"}
+            </button>
+          </p>
+        </form>
+      </div>
     </main>
   );
 }

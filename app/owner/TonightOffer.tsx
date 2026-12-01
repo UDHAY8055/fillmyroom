@@ -6,18 +6,21 @@ import BookingRequests from "./BookingRequests";
 
 type Offer = {
   id: string;
-  offer_date: string;
   price: number;
   rooms_left: number;
   latest_checkin: string;
 };
 
-// Today's date in India time, like "2026-12-01"
+const CHECKIN_TIMES = ["10:00 PM", "11:00 PM", "11:59 PM", "1:00 AM", "2:00 AM"];
+
 function todayIST() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 }
 
-const CHECKIN_TIMES = ["10:00 PM", "11:00 PM", "11:59 PM", "1:00 AM", "2:00 AM"];
+const rupees = (n: number) => "₹" + n.toLocaleString("en-IN");
+
+const inputClass =
+  "w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-ink bg-white";
 
 export default function TonightOffer({
   propertyId,
@@ -28,33 +31,27 @@ export default function TonightOffer({
   normalPrice: number;
   wholePlace: boolean;
 }) {
-  const [offer, setOffer] = useState<Offer | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [offer, setOffer] = useState<Offer | null | undefined>(undefined);
   const [price, setPrice] = useState(String(Math.round(normalPrice / 2)));
   const [rooms, setRooms] = useState("1");
   const [checkin, setCheckin] = useState("11:59 PM");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
 
-  // Load tonight's offer for this property (if the owner already posted one)
   useEffect(() => {
     supabase
       .from("tonight_offers")
-      .select("*")
+      .select("id, price, rooms_left, latest_checkin")
       .eq("property_id", propertyId)
       .eq("offer_date", todayIST())
       .limit(1)
-      .then(({ data }) => {
-        setOffer(data && data.length > 0 ? data[0] : null);
-        setLoading(false);
-      });
+      .then(({ data }) => setOffer((data?.[0] as Offer) ?? null));
   }, [propertyId]);
 
   async function postOffer(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    setMessage("");
-
+    setError("");
     const { data, error } = await supabase
       .from("tonight_offers")
       .insert({
@@ -64,139 +61,151 @@ export default function TonightOffer({
         rooms_left: wholePlace ? 1 : Number(rooms),
         latest_checkin: checkin,
       })
-      .select()
+      .select("id, price, rooms_left, latest_checkin")
       .single();
-
     setSaving(false);
-    if (error) return setMessage(error.message);
-    setOffer(data);
+    if (error) setError(error.message);
+    else setOffer(data as Offer);
   }
 
   async function removeOffer() {
     if (!offer) return;
+    if (!window.confirm("Remove tonight's offer? Its booking requests will be removed too.")) return;
     const { error } = await supabase.from("tonight_offers").delete().eq("id", offer.id);
-    if (error) return setMessage(error.message);
-    setOffer(null);
+    if (error) setError(error.message);
+    else setOffer(null);
   }
 
-  const discount = Math.round((1 - Number(price) / normalPrice) * 100);
+  const off = Math.round((1 - Number(price) / normalPrice) * 100);
 
-  if (loading) return <p className="text-gray-500">Loading tonight’s offer…</p>;
+  if (offer === undefined) {
+    return <div className="h-40 rounded-3xl bg-gray-100 animate-pulse" />;
+  }
 
-  /* ---------- Offer is live ---------- */
-  if (offer) {
-    const soldOut = offer.rooms_left < 1;
+  // ---------- Post form ----------
+  if (offer === null) {
     return (
-      <div className="flex flex-col gap-4">
-        <div
-          className={`border-2 rounded-2xl p-6 flex flex-col gap-2 ${
-            soldOut ? "border-green-600 bg-green-50" : "border-indigo-600 bg-indigo-50"
-          }`}
-        >
-          <p
-            className={`text-xs uppercase tracking-wide font-semibold ${
-              soldOut ? "text-green-700" : "text-indigo-700"
-            }`}
-          >
-            {soldOut ? "Filled for tonight 🎉" : "Live tonight 🌙"}
-          </p>
-          <p className="text-3xl font-bold">
-            ₹{offer.price.toLocaleString("en-IN")}{" "}
-            <span className="text-base font-normal text-gray-500">
-              usually ₹{normalPrice.toLocaleString("en-IN")}
-            </span>
-          </p>
-          <p className="text-gray-700">
-            {soldOut
-              ? "All rooms booked. Travellers no longer see this offer."
-              : `${wholePlace ? "Whole place" : `${offer.rooms_left} room(s) available`} · Check-in until ${offer.latest_checkin}`}
-          </p>
-          {!soldOut && (
-            <button
-              onClick={removeOffer}
-              className="self-start mt-2 text-sm text-red-600 border border-red-200 rounded-lg px-3 py-1"
-            >
-              Remove tonight’s offer
-            </button>
-          )}
-          {message && <p className="text-sm text-red-600">{message}</p>}
+      <form
+        onSubmit={postOffer}
+        className="rounded-3xl border-2 border-clay bg-clay-light/40 p-6 space-y-5"
+      >
+        <div>
+          <h2 className="text-xl font-semibold">Room still empty tonight? 🌙</h2>
+          <p className="text-sm text-muted">Post it now. It disappears automatically at midnight.</p>
         </div>
 
-        <BookingRequests
-          offerId={offer.id}
-          roomsLeft={offer.rooms_left}
-          onRoomsLeftChange={(n) => setOffer({ ...offer, rooms_left: n })}
-        />
-      </div>
+        <div>
+          <span className="text-sm font-semibold">Tonight's price</span>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[40, 50, 60].map((pct) => {
+              const value = String(Math.round(normalPrice * (1 - pct / 100)));
+              const active = price === value;
+              return (
+                <button
+                  type="button"
+                  key={pct}
+                  onClick={() => setPrice(value)}
+                  className={`rounded-full px-4 py-2 text-sm font-semibold border transition ${
+                    active ? "bg-ink text-white border-ink" : "bg-white border-gray-300 hover:border-ink"
+                  }`}
+                >
+                  {pct}% off · {rupees(Number(value))}
+                </button>
+              );
+            })}
+          </div>
+          <input
+            required
+            type="number"
+            min="100"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            className={`mt-3 ${inputClass}`}
+          />
+          <p className="mt-1 text-xs text-muted">
+            {off > 0 ? `${off}% off your usual ${rupees(normalPrice)}` : `Your usual price is ${rupees(normalPrice)}`}
+          </p>
+        </div>
+
+        <div className={`grid gap-4 ${wholePlace ? "" : "sm:grid-cols-2"}`}>
+          {!wholePlace && (
+            <label className="block">
+              <span className="text-sm font-semibold">Rooms free tonight</span>
+              <input
+                required
+                type="number"
+                min="1"
+                value={rooms}
+                onChange={(e) => setRooms(e.target.value)}
+                className={`mt-1 ${inputClass}`}
+              />
+            </label>
+          )}
+          <label className="block">
+            <span className="text-sm font-semibold">Guests can check in until</span>
+            <select value={checkin} onChange={(e) => setCheckin(e.target.value)} className={`mt-1 ${inputClass}`}>
+              {CHECKIN_TIMES.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {error && <p className="text-sm text-red-600">{error}</p>}
+
+        <button
+          disabled={saving}
+          className="w-full bg-clay hover:bg-clay-dark disabled:opacity-60 text-white font-semibold rounded-xl py-3.5 transition"
+        >
+          {saving ? "Posting…" : "Post for tonight"}
+        </button>
+      </form>
     );
   }
 
-  /* ---------- No offer yet: show the form ---------- */
+  // ---------- Live / filled card ----------
+  const filled = offer.rooms_left < 1;
   return (
-    <form
-      onSubmit={postOffer}
-      className="border-2 border-dashed border-indigo-300 rounded-2xl p-6 flex flex-col gap-4"
-    >
-      <div>
-        <h3 className="text-lg font-bold">Room still empty tonight?</h3>
-        <p className="text-sm text-gray-500">
-          Post it now. It disappears automatically tomorrow.
-        </p>
+    <div className="space-y-6">
+      <div
+        className={`rounded-3xl p-6 ${
+          filled ? "bg-green-50 border border-green-200" : "bg-clay text-white"
+        }`}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className={`text-xs font-bold uppercase tracking-wide ${filled ? "text-green-700" : "text-white/80"}`}>
+              {filled ? "Filled for tonight 🎉" : "● Live tonight"}
+            </p>
+            <p className="mt-2">
+              <span className="text-3xl font-bold">{rupees(offer.price)}</span>{" "}
+              <span className={filled ? "text-muted" : "text-white/70"}>usually {rupees(normalPrice)}</span>
+            </p>
+            <p className={`mt-1 text-sm ${filled ? "text-muted" : "text-white/85"}`}>
+              {filled
+                ? "All booked. Travellers no longer see this offer."
+                : `${wholePlace ? "Whole place" : `${offer.rooms_left} room${offer.rooms_left > 1 ? "s" : ""} left`} · check-in until ${offer.latest_checkin}`}
+            </p>
+          </div>
+          <button
+            onClick={removeOffer}
+            className={`shrink-0 text-sm font-semibold rounded-full px-4 py-2 border transition ${
+              filled
+                ? "border-gray-300 bg-white hover:bg-gray-50"
+                : "border-white/50 hover:bg-white/10"
+            }`}
+          >
+            {filled ? "Remove & post new" : "Remove"}
+          </button>
+        </div>
+        {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
       </div>
 
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        Tonight’s price (₹)
-        <input
-          type="number"
-          min={100}
-          className="border rounded-lg px-4 py-3"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          required
-        />
-        <span className="text-xs text-gray-500 font-normal">
-          {discount > 0
-            ? `${discount}% off your usual ₹${normalPrice.toLocaleString("en-IN")}`
-            : "Tip: around half your usual price fills rooms fastest"}
-        </span>
-      </label>
-
-      {!wholePlace && (
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Rooms free tonight
-          <input
-            type="number"
-            min={1}
-            className="border rounded-lg px-4 py-3"
-            value={rooms}
-            onChange={(e) => setRooms(e.target.value)}
-            required
-          />
-        </label>
-      )}
-
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        Someone can check guests in until
-        <select
-          className="border rounded-lg px-4 py-3"
-          value={checkin}
-          onChange={(e) => setCheckin(e.target.value)}
-        >
-          {CHECKIN_TIMES.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </select>
-      </label>
-
-      <button
-        type="submit"
-        disabled={saving}
-        className="bg-indigo-600 text-white rounded-lg py-3 font-semibold disabled:opacity-50"
-      >
-        {saving ? "Posting…" : "Post tonight’s offer 🌙"}
-      </button>
-
-      {message && <p className="text-sm text-red-600">{message}</p>}
-    </form>
+      <BookingRequests
+        offerId={offer.id}
+        roomsLeft={offer.rooms_left}
+        onRoomsLeftChange={(n) => setOffer({ ...offer, rooms_left: n })}
+      />
+    </div>
   );
 }
