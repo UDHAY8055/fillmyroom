@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import TonightOffer from "./TonightOffer";
 
 type Property = {
   id: string;
@@ -131,9 +132,13 @@ export default function OwnerHome() {
           <p className="text-gray-600">Phone: {property.phone}</p>
 
           {property.approved ? (
-            <p className="mt-2 rounded-lg bg-green-50 text-green-800 px-4 py-3 text-sm">
-              Approved ✅ You can now post tonight’s empty rooms.
-            </p>
+            <div className="mt-4">
+              <TonightOffer
+                propertyId={property.id}
+                normalPrice={property.normal_price}
+                wholePlace={property.property_type === "farmhouse" || property.property_type === "villa"}
+              />
+            </div>
           ) : (
             <p className="mt-2 rounded-lg bg-amber-50 text-amber-800 px-4 py-3 text-sm">
               Waiting for approval ⏳ FillMyRoom will check your property before it goes live.
