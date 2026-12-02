@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import TonightOffer from "./TonightOffer";
 import PlaceSearch from "@/components/PlaceSearch";
+import PhotoManager from "./PhotoManager";
 
 
 
@@ -25,6 +26,7 @@ type Property = {
   normal_price: number;
   max_guests: number;
   approved: boolean;
+  photos: string[];
 };
 
 const inputClass =
@@ -198,12 +200,20 @@ export default function OwnerPage() {
         return (
           <div className="mt-8 space-y-6">
             <div className="rounded-3xl border border-line shadow-[0_6px_20px_rgba(0,0,0,0.06)] p-5 flex gap-5 items-center">
-              <div
-                className="w-24 h-24 shrink-0 rounded-2xl grid place-items-center text-4xl"
-                style={{ backgroundImage: `linear-gradient(135deg, ${t.from}, ${t.to})` }}
-              >
-                {t.emoji}
-              </div>
+                {property.photos?.[0] ? (
+                <img
+                  src={property.photos[0]}
+                  alt=""
+                  className="w-24 h-24 shrink-0 rounded-2xl object-cover"
+                />
+              ) : (
+                <div
+                  className="w-24 h-24 shrink-0 rounded-2xl grid place-items-center text-4xl"
+                  style={{ backgroundImage: `linear-gradient(135deg, ${t.from}, ${t.to})` }}
+                >
+                  {t.emoji}
+                </div>
+              )}
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-wide text-clay">{t.label}</p>
                 <h2 className="text-xl font-semibold truncate">{property.name}</h2>
@@ -215,6 +225,13 @@ export default function OwnerPage() {
                 </p>
               </div>
             </div>
+
+            <PhotoManager
+              propertyId={property.id}
+              ownerId={userId}
+              photos={property.photos ?? []}
+              onChange={(photos) => setProperty({ ...property, photos })}
+            />
 
             {property.approved ? (
               <TonightOffer

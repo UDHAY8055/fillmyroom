@@ -20,6 +20,7 @@ type Offer = {
     address: string;
     normal_price: number;
     max_guests: number;
+    photos: string[];
   };
 };
 
@@ -54,7 +55,7 @@ export default function TonightPage() {
     supabase
       .from("tonight_offers")
       .select(
-        "id, price, rooms_left, latest_checkin, properties!inner(name, property_type, town, address, normal_price, max_guests)"
+        "id, price, rooms_left, latest_checkin, properties!inner(name, property_type, town, address, normal_price, max_guests, photos)"
       )
       .eq("offer_date", n)
       .eq("properties.town", townName)
@@ -139,10 +140,14 @@ export default function TonightPage() {
               return (
                 <Link key={o.id} href={`/book/${o.id}`} className="group">
                   <div
-                    className="relative aspect-square rounded-2xl grid place-items-center text-6xl transition group-hover:brightness-95"
+                    className="relative aspect-square rounded-2xl overflow-hidden grid place-items-center text-6xl transition group-hover:brightness-95"
                     style={{ backgroundImage: `linear-gradient(135deg, ${s.from}, ${s.to})` }}
                   >
-                    {s.emoji}
+                    {p.photos?.[0] ? (
+                      <img src={p.photos[0]} alt={p.name} className="absolute inset-0 w-full h-full object-cover" />
+                    ) : (
+                      s.emoji
+                    )}
                     {off > 0 && (
                       <span className="absolute top-3 left-3 bg-white text-ink text-xs font-semibold rounded-full px-3 py-1 shadow">
                         {off}% off tonight

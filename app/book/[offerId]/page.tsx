@@ -19,6 +19,7 @@ type Offer = {
     address: string;
     normal_price: number;
     max_guests: number;
+    photos: string[];
   };
 };
 
@@ -45,12 +46,13 @@ export default function BookPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [bookingId, setBookingId] = useState("");
+  const [viewer, setViewer] = useState<number | null>(null);
 
   useEffect(() => {
     supabase
       .from("tonight_offers")
       .select(
-        "id, price, rooms_left, latest_checkin, offer_date, properties(name, property_type, town, address, normal_price, max_guests)"
+        "id, price, rooms_left, latest_checkin, offer_date, properties(name, property_type, town, address, normal_price, max_guests, photos)"
       )
       .eq("id", offerId)
       .maybeSingle()
@@ -102,6 +104,7 @@ export default function BookPage() {
   }
 
   const p = offer.properties;
+  const photos = p.photos ?? [];
   const s = TYPE_STYLE[p.property_type] ?? TYPE_STYLE.room;
   const off = Math.round((1 - offer.price / p.normal_price) * 100);
   const stay = stayDates(offer.offer_date);
@@ -158,17 +161,94 @@ export default function BookPage() {
         {s.label} · {p.town}
       </p>
 
-      <div
-        className="relative mt-6 aspect-[16/9] sm:aspect-[16/7] rounded-3xl grid place-items-center text-7xl"
-        style={{ backgroundImage: `linear-gradient(135deg, ${s.from}, ${s.to})` }}
-      >
-        {s.emoji}
-        {off > 0 && (
-          <span className="absolute top-4 left-4 bg-white text-ink text-sm font-semibold rounded-full px-4 py-1.5 shadow">
-            {off}% off tonight
-          </span>
-        )}
-      </div>
+    {photos.length > 0 ? (
+        <div className="relative mt-6 grid grid-cols-4 grid-rows-2 gap-2 aspect-[16/9] sm:aspect-[16/7] rounded-3xl overflow-hidden bg-gray-100">
+          {photos.slice(0, 5).map((url, i) => (
+            <img
+              key={url}
+              src={url}
+              alt={p.name}
+              onClick={() => setViewer(i)}
+              className={`w-full h-full object-cover cursor-pointer hover:brightness-90 transition ${
+                i === 0
+                  ? photos.length === 1
+                    ? "col-span-4 row-span-2"
+                    : "col-span-4 sm:col-span-2 row-span-2"
+                  : "hidden sm:block"
+              }`}
+            />
+          ))}
+          {off > 0 && (
+            <span className="absolute top-4 left-4 bg-white text-ink text-sm font-semibold rounded-full px-4 py-1.5 shadow">
+              {off}% off tonight
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setViewer(0)}
+            className="absolute bottom-4 right-4 bg-white text-sm font-semibold rounded-lg px-3 py-1.5 shadow border border-ink/20 hover:bg-gray-50"
+          >
+            ▦ Show all photos
+          </button>
+        </div>
+      ) : (
+        <div
+          className="relative mt-6 aspect-[16/9] sm:aspect-[16/7] rounded-3xl grid place-items-center text-7xl"
+          style={{ backgroundImage: `linear-gradient(135deg, ${s.from}, ${s.to})` }}
+        >
+          {s.emoji}
+          {off > 0 && (
+            <span className="absolute top-4 left-4 bg-white text-ink text-sm font-semibold rounded-full px-4 py-1.5 shadow">
+              {off}% off tonight
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Full-screen photo viewer */}
+      {viewer !== null && photos.length > 0 && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center"
+          onClick={() => setViewer(null)}
+        >
+          <button className="absolute top-5 right-6 text-white text-4xl" aria-label="Close">
+            ×
+          </button>
+          <img
+            src={photos[viewer]}
+            alt={p.name}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[85vh] max-w-[92vw] rounded-xl object-contain"
+          />
+          {photos.length > 1 && (
+            <>
+              <button
+                aria-label="Previous photo"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setViewer((viewer - 1 + photos.length) % photos.length);
+                }}
+                className="absolute left-4 w-11 h-11 rounded-full bg-white/90 text-2xl grid place-items-center"
+              >
+                ‹
+              </button>
+              <button
+                aria-label="Next photo"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setViewer((viewer + 1) % photos.length);
+                }}
+                className="absolute right-4 w-11 h-11 rounded-full bg-white/90 text-2xl grid place-items-center"
+              >
+                ›
+              </button>
+            </>
+          )}
+          <p className="absolute bottom-6 text-white/80 text-sm">
+            {viewer + 1} / {photos.length}
+          </p>
+        </div>
+      )}
 
       <div className="mt-8 grid md:grid-cols-[1fr_360px] gap-10 items-start">
         {/* Details */}

@@ -33,6 +33,7 @@ type Deal = {
     town: string;
     normal_price: number;
     max_guests: number;
+    photos: string[];
   };
 };
 
@@ -101,7 +102,7 @@ export default function Home() {
     supabase
       .from("tonight_offers")
       .select(
-        "id, price, rooms_left, properties!inner(name, property_type, town, normal_price, max_guests)"
+        "id, price, rooms_left, properties!inner(name, property_type, town, normal_price, max_guests, photos)"
       )
       .eq("offer_date", todayIST())
       .gt("rooms_left", 0)
@@ -251,10 +252,14 @@ export default function Home() {
             return (
               <Link key={d.id} href={`/book/${d.id}`} className={`${CARD_WIDTH} group`}>
                 <div
-                  className="relative aspect-square rounded-2xl grid place-items-center text-5xl transition group-hover:brightness-95"
+                  className="relative aspect-square rounded-2xl overflow-hidden grid place-items-center text-5xl transition group-hover:brightness-95"
                   style={{ backgroundImage: `linear-gradient(135deg, ${s.from}, ${s.to})` }}
                 >
-                  {s.emoji}
+                  {p.photos?.[0] ? (
+                    <img src={p.photos[0]} alt={p.name} className="absolute inset-0 w-full h-full object-cover" />
+                  ) : (
+                    s.emoji
+                  )}
                   {off > 0 && (
                     <span className="absolute top-3 left-3 bg-white text-ink text-xs font-semibold rounded-full px-3 py-1 shadow">
                       {off}% off
