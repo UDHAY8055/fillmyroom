@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import PlaceSearch from "@/components/PlaceSearch";
 import { POPULAR, STATE_COLORS, searchPlaces, slugify, type Place } from "@/lib/places";
 import { nightDate, stayDates } from "@/lib/night";
+import ListingCard from "@/components/ListingCard";
 
 const CATEGORIES = [
   { value: "all", label: "All", emoji: "🌍" },
@@ -16,18 +17,13 @@ const CATEGORIES = [
   { value: "villa", label: "Villas", emoji: "🏰" },
 ];
 
-const TYPE_STYLE: Record<string, { emoji: string; label: string; from: string; to: string }> = {
-  room: { emoji: "🛏️", label: "Room", from: "#D9B39A", to: "#A65A35" },
-  homestay: { emoji: "🏡", label: "Homestay", from: "#C9B48F", to: "#7A6142" },
-  farmhouse: { emoji: "🌾", label: "Farmhouse", from: "#A9B88A", to: "#5E7044" },
-  villa: { emoji: "🏰", label: "Villa", from: "#B9A6C2", to: "#6B5A78" },
-};
-
 type Deal = {
   id: string;
   price: number;
   rooms_left: number;
+  latest_checkin: string;
   properties: {
+    id: string;
     name: string;
     property_type: string;
     town: string;
@@ -41,13 +37,11 @@ function todayIST() {
   return nightDate();
 }
 
-const rupees = (n: number) => "₹" + n.toLocaleString("en-IN");
-
 const CARD_WIDTH =
   "w-[72%] sm:w-[45%] md:w-[30%] lg:w-[calc((100%-100px)/6)] shrink-0 snap-start";
 
 // A horizontal row with ‹ › arrows, like Airbnb
-function Row({ title, children }: { title: string; children: React.ReactNode }) {
+function Row({ title, href, children }: { title: string; href?: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const scroll = (dir: number) =>
     ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: "smooth" });
@@ -55,7 +49,13 @@ function Row({ title, children }: { title: string; children: React.ReactNode }) 
   return (
     <section className="mt-10">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+        {href ? (
+          <Link href={href} className="text-2xl font-semibold tracking-tight hover:underline">
+            {title} ›
+          </Link>
+        ) : (
+          <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+        )}
         <div className="hidden sm:flex gap-2">
           <button
             onClick={() => scroll(-1)}
@@ -83,6 +83,23 @@ function Row({ title, children }: { title: string; children: React.ReactNode }) 
   );
 }
 
+function toCard(d: Deal) {
+  const p = d.properties;
+  return {
+    offerId: d.id,
+    propertyId: p.id,
+    name: p.name,
+    propertyType: p.property_type,
+    town: p.town,
+    photo: p.photos?.[0] ?? null,
+    normalPrice: p.normal_price,
+    price: d.price,
+    roomsLeft: d.rooms_left,
+    maxGuests: p.max_guests,
+    latestCheckin: d.latest_checkin,
+  };
+}
+
 export default function Home() {
   const router = useRouter();
   const [category, setCategory] = useState("all");
@@ -92,7 +109,7 @@ export default function Home() {
   const [whoOpen, setWhoOpen] = useState(false);
   const [noMatch, setNoMatch] = useState(false);
   const [deals, setDeals] = useState<Deal[] | null>(null);
-    const [night, setNight] = useState("");
+  const [night, setNight] = useState("");
 
   useEffect(() => {
     setNight(stayDates(nightDate()).checkIn);
@@ -102,12 +119,12 @@ export default function Home() {
     supabase
       .from("tonight_offers")
       .select(
-        "id, price, rooms_left, properties!inner(name, property_type, town, normal_price, max_guests, photos)"
+        "id, price, rooms_left, latest_checkin, properties!inner(id, name, property_type, town, normal_price, max_guests, photos)"
       )
       .eq("offer_date", todayIST())
       .gt("rooms_left", 0)
       .order("price")
-      .limit(24)
+      .limit(60)
       .then(({ data }) => setDeals((data ?? []) as unknown as Deal[]));
   }, []);
 
@@ -123,6 +140,14 @@ export default function Home() {
 
   const shownDeals =
     deals?.filter((d) => category === "all" || d.properties.property_type === category) ?? null;
+
+  // Towns with at least 2 rooms tonight get their own row (max 4 towns)
+  const byTown = new Map<string, Deal[]>();
+  shownDeals?.forEach((d) => byTown.set(d.properties.town, [...(byTown.get(d.properties.town) ?? []), d]));
+  const townGroups = Array.from(byTown.entries())
+    .filter(([, list]) => list.length >= 2)
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, 4);
 
   return (
     <main className="w-full">
@@ -227,7 +252,7 @@ export default function Home() {
         )}
       </section>
 
-      <div className="max-w-7xl mx-auto px-5 pb-16">
+      <div className="max-w-7xl mx-auto px-5 pb-6 w-full">
         {/* Tonight's deals */}
         <Row title="Tonight's deals 🌙">
           {shownDeals === null &&
@@ -245,39 +270,23 @@ export default function Home() {
             </div>
           )}
 
-          {shownDeals?.map((d) => {
-            const p = d.properties;
-            const s = TYPE_STYLE[p.property_type] ?? TYPE_STYLE.room;
-            const off = Math.round((1 - d.price / p.normal_price) * 100);
-            return (
-              <Link key={d.id} href={`/book/${d.id}`} className={`${CARD_WIDTH} group`}>
-                <div
-                  className="relative aspect-square rounded-2xl overflow-hidden grid place-items-center text-5xl transition group-hover:brightness-95"
-                  style={{ backgroundImage: `linear-gradient(135deg, ${s.from}, ${s.to})` }}
-                >
-                  {p.photos?.[0] ? (
-                    <img src={p.photos[0]} alt={p.name} className="absolute inset-0 w-full h-full object-cover" />
-                  ) : (
-                    s.emoji
-                  )}
-                  {off > 0 && (
-                    <span className="absolute top-3 left-3 bg-white text-ink text-xs font-semibold rounded-full px-3 py-1 shadow">
-                      {off}% off
-                    </span>
-                  )}
-                </div>
-                <h3 className="mt-3 text-sm font-semibold truncate">
-                  {s.label} in {p.town}
-                </h3>
-                <p className="text-sm text-muted truncate">{p.name}</p>
-                <p className="text-sm mt-0.5">
-                  <span className="font-semibold">{rupees(d.price)}</span>{" "}
-                  <span className="text-muted line-through">{rupees(p.normal_price)}</span> night
-                </p>
-              </Link>
-            );
-          })}
+          {shownDeals?.slice(0, 18).map((d) => (
+            <ListingCard key={d.id} data={toCard(d)} className={CARD_WIDTH} />
+          ))}
         </Row>
+
+        {/* One row per town that has rooms tonight */}
+        {townGroups.map(([town, list]) => (
+          <Row
+            key={town}
+            title={`Tonight in ${town}`}
+            href={`/tonight/${slugify(town)}`}
+          >
+            {list.slice(0, 12).map((d) => (
+              <ListingCard key={d.id} data={toCard(d)} className={CARD_WIDTH} />
+            ))}
+          </Row>
+        ))}
 
         {/* Popular destinations */}
         <Row title="Popular destinations">
@@ -305,17 +314,13 @@ export default function Home() {
             <p className="mt-2 text-muted">Something is better than nothing. Fill it at half price in 2 minutes.</p>
           </div>
           <Link
-            href="/owner/login"
+            href="/host"
             className="bg-clay hover:bg-clay-dark text-white font-semibold rounded-xl px-6 py-3 text-center transition"
           >
             Post your room
           </Link>
         </section>
       </div>
-
-      <footer className="border-t border-line py-6 text-center text-sm text-muted">
-        © 2026 fillmyroom · Made in India
-      </footer>
     </main>
   );
 }

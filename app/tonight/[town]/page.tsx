@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import PlaceSearch from "@/components/PlaceSearch";
+import ListingCard from "@/components/ListingCard";
 import { findPlace, slugify } from "@/lib/places";
 import { nightDate, stayDates } from "@/lib/night";
+import { discount } from "@/lib/listing";
 
 type Offer = {
   id: string;
@@ -14,24 +16,45 @@ type Offer = {
   rooms_left: number;
   latest_checkin: string;
   properties: {
+    id: string;
     name: string;
     property_type: string;
     town: string;
-    address: string;
     normal_price: number;
     max_guests: number;
     photos: string[];
   };
 };
 
-const TYPE_STYLE: Record<string, { emoji: string; label: string; from: string; to: string }> = {
-  room: { emoji: "🛏️", label: "Room", from: "#D9B39A", to: "#A65A35" },
-  homestay: { emoji: "🏡", label: "Homestay", from: "#C9B48F", to: "#7A6142" },
-  farmhouse: { emoji: "🌾", label: "Farmhouse", from: "#A9B88A", to: "#5E7044" },
-  villa: { emoji: "🏰", label: "Villa", from: "#B9A6C2", to: "#6B5A78" },
+type Property = {
+  id: string;
+  name: string;
+  property_type: string;
+  town: string;
+  normal_price: number;
+  max_guests: number;
+  photos: string[];
 };
 
-const rupees = (n: number) => "₹" + n.toLocaleString("en-IN");
+const TYPES = [
+  { value: "all", label: "All types" },
+  { value: "room", label: "🛏️ Rooms" },
+  { value: "homestay", label: "🏡 Homestays" },
+  { value: "farmhouse", label: "🌾 Farmhouses" },
+  { value: "villa", label: "🏰 Villas" },
+];
+
+const BUDGETS = [
+  { value: 0, label: "Any price" },
+  { value: 1000, label: "Under ₹1,000" },
+  { value: 2000, label: "Under ₹2,000" },
+  { value: 3500, label: "Under ₹3,500" },
+];
+
+const SORTS = [
+  { value: "price", label: "Lowest price" },
+  { value: "discount", label: "Biggest discount" },
+];
 
 export default function TonightPage() {
   const router = useRouter();
@@ -48,6 +71,10 @@ export default function TonightPage() {
 
   const [night, setNight] = useState("");
   const [offers, setOffers] = useState<Offer[] | null>(null);
+  const [others, setOthers] = useState<Property[]>([]);
+  const [type, setType] = useState("all");
+  const [budget, setBudget] = useState(0);
+  const [sort, setSort] = useState("price");
 
   useEffect(() => {
     const n = nightDate();
@@ -55,7 +82,7 @@ export default function TonightPage() {
     supabase
       .from("tonight_offers")
       .select(
-        "id, price, rooms_left, latest_checkin, properties!inner(name, property_type, town, address, normal_price, max_guests, photos)"
+        "id, price, rooms_left, latest_checkin, properties!inner(id, name, property_type, town, normal_price, max_guests, photos)"
       )
       .eq("offer_date", n)
       .eq("properties.town", townName)
@@ -63,9 +90,42 @@ export default function TonightPage() {
       .gt("rooms_left", 0)
       .order("price")
       .then(({ data }) => setOffers((data ?? []) as unknown as Offer[]));
+
+    // Other places in this town (not posted tonight) — shown below
+    supabase
+      .from("properties")
+      .select("id, name, property_type, town, normal_price, max_guests, photos")
+      .eq("town", townName)
+      .eq("approved", true)
+      .limit(24)
+      .then(({ data }) => setOthers((data ?? []) as Property[]));
   }, [townName, guests]);
 
+  const shown = useMemo(() => {
+    if (!offers) return null;
+    const list = offers.filter(
+      (o) =>
+        (type === "all" || o.properties.property_type === type) &&
+        (budget === 0 || o.price < budget)
+    );
+    if (sort === "discount") {
+      list.sort(
+        (a, b) =>
+          discount(b.price, b.properties.normal_price) - discount(a.price, a.properties.normal_price)
+      );
+    } else {
+      list.sort((a, b) => a.price - b.price);
+    }
+    return list;
+  }, [offers, type, budget, sort]);
+
+  const postedIds = new Set((offers ?? []).map((o) => o.properties.id));
+  const notTonight = others.filter((p) => !postedIds.has(p.id));
   const stay = night ? stayDates(night) : null;
+  const chip = (active: boolean) =>
+    `whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition ${
+      active ? "border-ink bg-ink text-white" : "border-gray-300 bg-white hover:border-ink"
+    }`;
 
   return (
     <main className="max-w-7xl mx-auto px-5 py-6 w-full">
@@ -95,9 +155,39 @@ export default function TonightPage() {
         {guests > 1 ? ` · ${guests} guests` : ""}
       </p>
 
+      {/* Filters */}
+      <div className="mt-6 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+        {TYPES.map((t) => (
+          <button key={t.value} onClick={() => setType(t.value)} className={chip(type === t.value)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {BUDGETS.map((b) => (
+          <button key={b.value} onClick={() => setBudget(b.value)} className={chip(budget === b.value)}>
+            {b.label}
+          </button>
+        ))}
+        <label className="ml-auto flex items-center gap-2 text-sm">
+          <span className="text-muted">Sort</span>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            className="rounded-full border border-gray-300 px-3 py-2 font-semibold bg-white"
+          >
+            {SORTS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       {/* Loading */}
-      {offers === null && (
-        <div className="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-8">
+      {shown === null && (
+        <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-8">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="animate-pulse">
               <div className="aspect-square rounded-2xl bg-gray-100" />
@@ -109,72 +199,91 @@ export default function TonightPage() {
       )}
 
       {/* Empty */}
-      {offers !== null && offers.length === 0 && (
+      {shown !== null && shown.length === 0 && (
         <div className="mt-8 rounded-3xl border border-line p-10 text-center">
           <div className="text-4xl">🌙</div>
-          <h2 className="mt-3 text-xl font-semibold">No rooms in {townName} yet</h2>
+          <h2 className="mt-3 text-xl font-semibold">
+            {offers && offers.length > 0 ? "No rooms match these filters" : `No rooms in ${townName} yet tonight`}
+          </h2>
           <p className="mt-1 text-muted">
-            Owners post empty rooms through the evening and night. Check again soon, or search a nearby place.
+            {offers && offers.length > 0
+              ? "Try another type or price."
+              : "Owners post empty rooms through the evening and night. Check again soon, or search a nearby place."}
           </p>
-          <Link
-            href="/"
-            className="inline-block mt-5 bg-clay hover:bg-clay-dark text-white font-semibold rounded-xl px-5 py-3 transition"
-          >
-            Back to home
-          </Link>
+          {offers && offers.length > 0 ? (
+            <button
+              onClick={() => {
+                setType("all");
+                setBudget(0);
+              }}
+              className="inline-block mt-5 bg-clay hover:bg-clay-dark text-white font-semibold rounded-xl px-5 py-3 transition"
+            >
+              Clear filters
+            </button>
+          ) : (
+            <Link
+              href="/"
+              className="inline-block mt-5 bg-clay hover:bg-clay-dark text-white font-semibold rounded-xl px-5 py-3 transition"
+            >
+              Back to home
+            </Link>
+          )}
         </div>
       )}
 
       {/* Listings */}
-      {offers !== null && offers.length > 0 && (
+      {shown !== null && shown.length > 0 && (
         <>
           <p className="mt-6 text-sm font-semibold">
-            {offers.length} {offers.length === 1 ? "place" : "places"} · pay at the property
+            {shown.length} {shown.length === 1 ? "place" : "places"} available tonight · pay at the property
           </p>
-          <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-8">
-            {offers.map((o) => {
-              const p = o.properties;
-              const s = TYPE_STYLE[p.property_type] ?? TYPE_STYLE.room;
-              const off = Math.round((1 - o.price / p.normal_price) * 100);
-              const whole = p.property_type === "farmhouse" || p.property_type === "villa";
-              return (
-                <Link key={o.id} href={`/book/${o.id}`} className="group">
-                  <div
-                    className="relative aspect-square rounded-2xl overflow-hidden grid place-items-center text-6xl transition group-hover:brightness-95"
-                    style={{ backgroundImage: `linear-gradient(135deg, ${s.from}, ${s.to})` }}
-                  >
-                    {p.photos?.[0] ? (
-                      <img src={p.photos[0]} alt={p.name} className="absolute inset-0 w-full h-full object-cover" />
-                    ) : (
-                      s.emoji
-                    )}
-                    {off > 0 && (
-                      <span className="absolute top-3 left-3 bg-white text-ink text-xs font-semibold rounded-full px-3 py-1 shadow">
-                        {off}% off tonight
-                      </span>
-                    )}
-                    {!whole && o.rooms_left <= 2 && (
-                      <span className="absolute bottom-3 left-3 bg-black/60 text-white text-xs font-semibold rounded-full px-3 py-1">
-                        Only {o.rooms_left} left
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="mt-3 text-sm font-semibold truncate">
-                    {s.label} in {p.town}
-                  </h3>
-                  <p className="text-sm text-muted truncate">{p.name}</p>
-                  <p className="text-sm text-muted">
-                    Up to {p.max_guests} guests · check in by {o.latest_checkin}
-                  </p>
-                  <p className="text-sm mt-0.5">
-                    <span className="font-semibold">{rupees(o.price)}</span>{" "}
-                    <span className="text-muted line-through">{rupees(p.normal_price)}</span> night
-                  </p>
-                </Link>
-              );
-            })}
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-8">
+            {shown.map((o) => (
+              <ListingCard
+                key={o.id}
+                data={{
+                  offerId: o.id,
+                  propertyId: o.properties.id,
+                  name: o.properties.name,
+                  propertyType: o.properties.property_type,
+                  town: o.properties.town,
+                  photo: o.properties.photos?.[0] ?? null,
+                  normalPrice: o.properties.normal_price,
+                  price: o.price,
+                  roomsLeft: o.rooms_left,
+                  maxGuests: o.properties.max_guests,
+                  latestCheckin: o.latest_checkin,
+                }}
+              />
+            ))}
           </div>
         </>
+      )}
+
+      {/* Other places in town */}
+      {notTonight.length > 0 && (
+        <section className="mt-14">
+          <h2 className="text-2xl font-semibold tracking-tight">More places in {townName}</h2>
+          <p className="mt-1 text-sm text-muted">
+            Not posted for tonight yet. Save them with ♡ and check back later.
+          </p>
+          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-8">
+            {notTonight.map((p) => (
+              <ListingCard
+                key={p.id}
+                data={{
+                  propertyId: p.id,
+                  name: p.name,
+                  propertyType: p.property_type,
+                  town: p.town,
+                  photo: p.photos?.[0] ?? null,
+                  normalPrice: p.normal_price,
+                  maxGuests: p.max_guests,
+                }}
+              />
+            ))}
+          </div>
+        </section>
       )}
     </main>
   );

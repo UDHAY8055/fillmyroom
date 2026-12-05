@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { stayDates } from "@/lib/night";
 import { slugify } from "@/lib/places";
+import { addTrip } from "@/lib/local";
 
 type Booking = {
   status: "pending" | "confirmed" | "rejected";
@@ -49,7 +50,9 @@ export default function BookingStatusPage() {
 
   const load = useCallback(async () => {
     const { data } = await supabase.rpc("get_booking", { p_id: id });
-    setB((data as Booking[] | null)?.[0] ?? null);
+    const found = (data as Booking[] | null)?.[0] ?? null;
+    if (found) addTrip(id); // remember it in Trips on this device
+    setB(found);
   }, [id]);
 
   // Load now, then check again every 20 seconds
@@ -161,6 +164,10 @@ export default function BookingStatusPage() {
           </div>
         </div>
       </div>
+
+      <Link href="/trips" className="mt-5 block text-center text-sm font-semibold underline">
+        See all your trips
+      </Link>
 
       {/* Save the link */}
       <div className="mt-5 text-center">

@@ -1,0 +1,63 @@
+// Things remembered in this browser (no account needed): saved places and trips.
+// Every access is wrapped in try/catch because browser storage can be blocked.
+
+const SAVED_KEY = "fmr_saved";
+const TRIPS_KEY = "fmr_trips";
+export const SAVED_EVENT = "fmr-saved-change";
+
+function read<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function write(key: string, value: unknown) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // storage blocked: ignore
+  }
+}
+
+// ---------- Saved places (property ids) ----------
+export function getSaved(): string[] {
+  return read<string[]>(SAVED_KEY, []);
+}
+
+export function isSaved(propertyId: string) {
+  return getSaved().includes(propertyId);
+}
+
+export function toggleSaved(propertyId: string): boolean {
+  const list = getSaved();
+  const next = list.includes(propertyId)
+    ? list.filter((id) => id !== propertyId)
+    : [propertyId, ...list].slice(0, 100);
+  write(SAVED_KEY, next);
+  try {
+    window.dispatchEvent(new Event(SAVED_EVENT));
+  } catch {}
+  return next.includes(propertyId);
+}
+
+// ---------- Trips (booking ids) ----------
+export type Trip = { id: string; at: string };
+
+export function getTrips(): Trip[] {
+  return read<Trip[]>(TRIPS_KEY, []);
+}
+
+export function addTrip(bookingId: string) {
+  const list = getTrips().filter((t) => t.id !== bookingId);
+  write(TRIPS_KEY, [{ id: bookingId, at: new Date().toISOString() }, ...list].slice(0, 50));
+}
+
+export function removeTrip(bookingId: string) {
+  write(
+    TRIPS_KEY,
+    getTrips().filter((t) => t.id !== bookingId)
+  );
+}

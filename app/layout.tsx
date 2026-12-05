@@ -1,13 +1,52 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { DM_Sans } from "next/font/google";
-import Link from "next/link";
+import { Suspense } from "react";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
+import BottomNav from "@/components/BottomNav";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" });
 
 export const metadata: Metadata = {
-  title: "FillMyRoom",
-  description: "Fill your empty room tonight at half price",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "FillMyRoom · Tonight's empty rooms at up to half price",
+    template: "%s · FillMyRoom",
+  },
+  description:
+    "Arriving late? Book rooms, homestays, farmhouses and villas that are still empty tonight, at up to half price. Manali, Kasol, Shimla, Rishikesh and 170+ places in North India. Pay at the property.",
+  keywords: [
+    "last minute hotel",
+    "tonight hotel deals",
+    "late night check in",
+    "cheap homestay tonight",
+    "Manali homestay",
+    "Kasol stay",
+    "Shimla hotel tonight",
+    "Rishikesh room",
+    "half price room",
+  ],
+  applicationName: "FillMyRoom",
+  openGraph: {
+    type: "website",
+    siteName: "FillMyRoom",
+    locale: "en_IN",
+    url: SITE_URL,
+    title: "FillMyRoom · Tonight's empty rooms at up to half price",
+    description:
+      "Arriving late? Book a room that's still empty tonight, at up to half price. Pay at the property.",
+  },
+  twitter: {
+    card: "summary",
+    title: "FillMyRoom · Tonight's empty rooms at up to half price",
+    description: "Arriving late? Book a room that's still empty tonight, at up to half price.",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#A65A35",
 };
 
 export default function RootLayout({
@@ -15,26 +54,13 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={dmSans.variable}>
-      <body className="font-sans antialiased bg-white text-ink">
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-line">
-          <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-lg bg-clay text-white grid place-items-center text-base">
-                🌙
-              </span>
-              <span className="text-xl font-bold tracking-tight text-clay">
-                fillmyroom
-              </span>
-            </Link>
-            <Link
-              href="/owner"
-              className="text-sm font-semibold rounded-full px-4 py-2 hover:bg-gray-100"
-            >
-              Post your room
-            </Link>
-          </div>
-        </header>
-        {children}
+      <body className="font-sans antialiased bg-white text-ink min-h-screen flex flex-col">
+        <Header />
+        <div className="flex-1 flex flex-col">{children}</div>
+        <Footer />
+        <Suspense fallback={null}>
+          <BottomNav />
+        </Suspense>
       </body>
     </html>
   );

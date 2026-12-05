@@ -6,8 +6,8 @@ import { supabase } from "@/lib/supabase";
 import TonightOffer from "./TonightOffer";
 import PlaceSearch from "@/components/PlaceSearch";
 import PhotoManager from "./PhotoManager";
-
-
+import EditProperty from "./EditProperty";
+import Link from "next/link";
 
 const TYPES = [
   { value: "room", label: "Room", emoji: "🛏️", from: "#D9B39A", to: "#A65A35" },
@@ -39,7 +39,7 @@ export default function OwnerPage() {
 
   const [name, setName] = useState("");
   const [type, setType] = useState("room");
-    const [town, setTown] = useState("");
+  const [town, setTown] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [price, setPrice] = useState("");
@@ -108,7 +108,7 @@ export default function OwnerPage() {
     <main className="max-w-2xl mx-auto px-5 py-8 w-full">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Your property</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Host dashboard</h1>
           <p className="mt-1 text-sm text-muted">{email}</p>
         </div>
         <button
@@ -206,7 +206,7 @@ export default function OwnerPage() {
         const t = TYPES.find((x) => x.value === property.property_type) ?? TYPES[0];
         return (
           <div className="mt-8 space-y-6">
-            <div className="rounded-3xl border border-line shadow-[0_6px_20px_rgba(0,0,0,0.06)] p-5 flex gap-5 items-center">
+            <div className="rounded-3xl border border-line shadow-[0_6px_20px_rgba(0,0,0,0.06)] p-5 flex gap-5 items-start sm:items-center">
                 {property.photos?.[0] ? (
                 <img
                   src={property.photos[0]}
@@ -230,15 +230,22 @@ export default function OwnerPage() {
                 <p className="text-sm text-muted">
                   Usually ₹{property.normal_price.toLocaleString("en-IN")} / night · up to {property.max_guests} guests
                 </p>
+                <div className="mt-2 -ml-2 flex flex-wrap items-center gap-1">
+                  <EditProperty
+                    property={property}
+                    onSaved={(changes) => setProperty({ ...property, ...changes })}
+                  />
+                  {property.approved && (
+                    <Link
+                      href={`/stay/${property.id}`}
+                      className="text-sm font-semibold underline rounded-lg px-2 py-1 hover:bg-gray-100"
+                    >
+                      View public page
+                    </Link>
+                  )}
+                </div>
               </div>
             </div>
-
-            <PhotoManager
-              propertyId={property.id}
-              ownerId={userId}
-              photos={property.photos ?? []}
-              onChange={(photos) => setProperty({ ...property, photos })}
-            />
 
             {property.approved ? (
               <TonightOffer
@@ -250,10 +257,18 @@ export default function OwnerPage() {
               <div className="rounded-2xl bg-amber-50 border border-amber-200 p-5">
                 <h3 className="font-semibold">Waiting for approval ⏳</h3>
                 <p className="mt-1 text-sm text-muted">
-                  We'll check your property and approve it soon. Then you can post tonight's empty rooms.
+                  We&apos;ll check your property and approve it soon. Meanwhile, add photos below, places with photos get
+                  booked much faster.
                 </p>
               </div>
             )}
+
+            <PhotoManager
+              propertyId={property.id}
+              ownerId={userId}
+              photos={property.photos ?? []}
+              onChange={(photos) => setProperty({ ...property, photos })}
+            />
           </div>
         );
       })()}
