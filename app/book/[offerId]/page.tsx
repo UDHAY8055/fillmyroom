@@ -141,10 +141,15 @@ export default function BookPage() {
               <span className="font-semibold text-clay">{rupees(offer.price)}</span>
             </div>
           </div>
-          <p className="mt-4 text-xs text-muted">Take a screenshot of this page to show at check-in.</p>
-          <Link href="/" className="inline-block mt-6 text-sm font-semibold underline">
-            Back to home
+          <Link
+            href={`/booking/${bookingId}`}
+            className="mt-6 block w-full bg-clay hover:bg-clay-dark text-white font-semibold rounded-xl py-3.5 transition"
+          >
+            Track your booking
           </Link>
+          <p className="mt-3 text-xs text-muted">
+            Bookmark that page. It shows the owner&apos;s number and directions once they confirm.
+          </p>
         </div>
       </main>
     );

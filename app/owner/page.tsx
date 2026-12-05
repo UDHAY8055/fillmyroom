@@ -22,7 +22,6 @@ type Property = {
   property_type: string;
   town: string;
   address: string;
-  phone: string;
   normal_price: number;
   max_guests: number;
   approved: boolean;
@@ -81,14 +80,22 @@ export default function OwnerPage() {
         property_type: type,
         town,
         address,
-        phone,
         normal_price: Number(price),
         max_guests: Number(guests),
       })
       .select()
       .single();
+    if (error) {
+      setSaving(false);
+      setError(error.message);
+      return;
+    }
+    // Phone goes into the private table (only the owner can read it)
+    const { error: phoneError } = await supabase
+      .from("property_contacts")
+      .insert({ property_id: data.id, phone });
     setSaving(false);
-    if (error) setError(error.message);
+    if (phoneError) setError(phoneError.message);
     else setProperty(data as Property);
   }
 
