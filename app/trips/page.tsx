@@ -30,9 +30,11 @@ const BADGE: Record<string, { label: string; cls: string }> = {
 
 export default function TripsPage() {
   const [rows, setRows] = useState<TripRow[] | null>(null);
+  const [tonight, setTonight] = useState("");
 
   useEffect(() => {
     async function load() {
+      setTonight(nightDate());
       const trips = getTrips();
       const results = await Promise.all(
         trips.map(async (t) => {
@@ -46,7 +48,6 @@ export default function TripsPage() {
     load();
   }, []);
 
-  const tonight = nightDate();
   const upcoming = rows?.filter((r) => r.b.offer_date >= tonight) ?? [];
   const past = rows?.filter((r) => r.b.offer_date < tonight) ?? [];
 
