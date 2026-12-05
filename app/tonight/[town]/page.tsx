@@ -9,6 +9,7 @@ import ListingCard from "@/components/ListingCard";
 import { findPlace, slugify } from "@/lib/places";
 import { nightDate, stayDates } from "@/lib/night";
 import { discount } from "@/lib/listing";
+import { fetchRatings, type Rating } from "@/lib/ratings";
 
 type Offer = {
   id: string;
@@ -54,6 +55,7 @@ const BUDGETS = [
 const SORTS = [
   { value: "price", label: "Lowest price" },
   { value: "discount", label: "Biggest discount" },
+  { value: "rating", label: "Top rated" },
 ];
 
 export default function TonightPage() {
@@ -75,6 +77,7 @@ export default function TonightPage() {
   const [type, setType] = useState("all");
   const [budget, setBudget] = useState(0);
   const [sort, setSort] = useState("price");
+  const [ratings, setRatings] = useState<Map<string, Rating>>(new Map());
 
   useEffect(() => {
     const n = nightDate();
@@ -98,7 +101,11 @@ export default function TonightPage() {
       .eq("town", townName)
       .eq("approved", true)
       .limit(24)
-      .then(({ data }) => setOthers((data ?? []) as Property[]));
+      .then(({ data }) => {
+        const list = (data ?? []) as Property[];
+        setOthers(list);
+        fetchRatings(list.map((p) => p.id)).then(setRatings);
+      });
   }, [townName, guests]);
 
   const shown = useMemo(() => {
@@ -108,7 +115,11 @@ export default function TonightPage() {
         (type === "all" || o.properties.property_type === type) &&
         (budget === 0 || o.price < budget)
     );
-    if (sort === "discount") {
+    if (sort === "rating") {
+      list.sort(
+        (a, b) => (ratings.get(b.properties.id)?.avg ?? 0) - (ratings.get(a.properties.id)?.avg ?? 0) || a.price - b.price
+      );
+    } else if (sort === "discount") {
       list.sort(
         (a, b) =>
           discount(b.price, b.properties.normal_price) - discount(a.price, a.properties.normal_price)
@@ -117,7 +128,7 @@ export default function TonightPage() {
       list.sort((a, b) => a.price - b.price);
     }
     return list;
-  }, [offers, type, budget, sort]);
+  }, [offers, type, budget, sort, ratings]);
 
   const postedIds = new Set((offers ?? []).map((o) => o.properties.id));
   const notTonight = others.filter((p) => !postedIds.has(p.id));
@@ -253,6 +264,7 @@ export default function TonightPage() {
                   roomsLeft: o.rooms_left,
                   maxGuests: o.properties.max_guests,
                   latestCheckin: o.latest_checkin,
+                  rating: ratings.get(o.properties.id) ?? null,
                 }}
               />
             ))}
@@ -279,6 +291,7 @@ export default function TonightPage() {
                   photo: p.photos?.[0] ?? null,
                   normalPrice: p.normal_price,
                   maxGuests: p.max_guests,
+                  rating: ratings.get(p.id) ?? null,
                 }}
               />
             ))}

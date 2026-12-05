@@ -8,6 +8,7 @@ import PlaceSearch from "@/components/PlaceSearch";
 import { POPULAR, STATE_COLORS, searchPlaces, slugify, type Place } from "@/lib/places";
 import { nightDate, stayDates } from "@/lib/night";
 import ListingCard from "@/components/ListingCard";
+import { fetchRatings, type Rating } from "@/lib/ratings";
 
 const CATEGORIES = [
   { value: "all", label: "All", emoji: "🌍" },
@@ -83,7 +84,7 @@ function Row({ title, href, children }: { title: string; href?: string; children
   );
 }
 
-function toCard(d: Deal) {
+function toCard(d: Deal, ratings: Map<string, Rating>) {
   const p = d.properties;
   return {
     offerId: d.id,
@@ -97,6 +98,7 @@ function toCard(d: Deal) {
     roomsLeft: d.rooms_left,
     maxGuests: p.max_guests,
     latestCheckin: d.latest_checkin,
+    rating: ratings.get(p.id) ?? null,
   };
 }
 
@@ -109,6 +111,7 @@ export default function Home() {
   const [whoOpen, setWhoOpen] = useState(false);
   const [noMatch, setNoMatch] = useState(false);
   const [deals, setDeals] = useState<Deal[] | null>(null);
+  const [ratings, setRatings] = useState<Map<string, Rating>>(new Map());
   const [night, setNight] = useState("");
 
   useEffect(() => {
@@ -125,7 +128,11 @@ export default function Home() {
       .gt("rooms_left", 0)
       .order("price")
       .limit(60)
-      .then(({ data }) => setDeals((data ?? []) as unknown as Deal[]));
+      .then(({ data }) => {
+        const list = (data ?? []) as unknown as Deal[];
+        setDeals(list);
+        fetchRatings(list.map((d) => d.properties.id)).then(setRatings);
+      });
   }, []);
 
   function search(e: React.FormEvent) {
@@ -271,7 +278,7 @@ export default function Home() {
           )}
 
           {shownDeals?.slice(0, 18).map((d) => (
-            <ListingCard key={d.id} data={toCard(d)} className={CARD_WIDTH} />
+            <ListingCard key={d.id} data={toCard(d, ratings)} className={CARD_WIDTH} />
           ))}
         </Row>
 
@@ -283,7 +290,7 @@ export default function Home() {
             href={`/tonight/${slugify(town)}`}
           >
             {list.slice(0, 12).map((d) => (
-              <ListingCard key={d.id} data={toCard(d)} className={CARD_WIDTH} />
+              <ListingCard key={d.id} data={toCard(d, ratings)} className={CARD_WIDTH} />
             ))}
           </Row>
         ))}

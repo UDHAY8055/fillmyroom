@@ -9,15 +9,17 @@ import { slugify } from "@/lib/places";
 import { addTrip } from "@/lib/local";
 
 type Booking = {
-  status: "pending" | "confirmed" | "rejected";
+  status: "pending" | "confirmed" | "rejected" | "cancelled";
   guest_name: string;
   arrival_time: string;
   offer_date: string;
   price: number;
+  property_id: string;
   property_name: string;
   town: string;
   address: string;
   owner_phone: string | null;
+  reviewed: boolean;
 };
 
 const STATUS = {
@@ -39,6 +41,12 @@ const STATUS = {
     text: "Sorry! The room may have just been filled. There may be other rooms nearby.",
     cls: "bg-gray-50 border-line",
   },
+  cancelled: {
+    icon: "🚫",
+    title: "You cancelled this booking",
+    text: "No problem. The room has been given back to the owner.",
+    cls: "bg-gray-50 border-line",
+  },
 };
 
 const rupees = (n: number) => "₹" + n.toLocaleString("en-IN");
@@ -47,6 +55,10 @@ export default function BookingStatusPage() {
   const { id } = useParams<{ id: string }>();
   const [b, setB] = useState<Booking | null | undefined>(undefined);
   const [copied, setCopied] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState("");
+  const [reviewMsg, setReviewMsg] = useState("");
 
   const load = useCallback(async () => {
     const { data } = await supabase.rpc("get_booking", { p_id: id });
@@ -61,6 +73,32 @@ export default function BookingStatusPage() {
     const timer = setInterval(load, 20000);
     return () => clearInterval(timer);
   }, [load]);
+
+  async function cancel() {
+    if (!window.confirm("Cancel this booking? The owner will get the room back.")) return;
+    setCancelling(true);
+    await supabase.rpc("cancel_booking", { p_id: id });
+    setCancelling(false);
+    load();
+  }
+
+  async function sendReview(e: React.FormEvent) {
+    e.preventDefault();
+    if (stars < 1) {
+      setReviewMsg("Tap the stars to rate your stay.");
+      return;
+    }
+    const { data, error } = await supabase.rpc("add_review", {
+      p_booking: id,
+      p_rating: stars,
+      p_comment: comment,
+    });
+    if (error || data !== "ok") setReviewMsg("Could not send your review. Please try again.");
+    else {
+      setReviewMsg("");
+      load();
+    }
+  }
 
   if (b === undefined) {
     return (
@@ -133,7 +171,9 @@ export default function BookingStatusPage() {
 
       {/* Details */}
       <div className="mt-5 rounded-3xl border border-line shadow-[0_6px_20px_rgba(0,0,0,0.06)] p-6">
-        <h2 className="text-lg font-semibold">{b.property_name}</h2>
+        <Link href={`/stay/${b.property_id}`} className="text-lg font-semibold hover:underline">
+          {b.property_name}
+        </Link>
         <p className="text-sm text-muted">
           📍 {b.address}, {b.town}
         </p>
@@ -164,6 +204,52 @@ export default function BookingStatusPage() {
           </div>
         </div>
       </div>
+
+      {/* Review (after a confirmed stay) */}
+      {b.status === "confirmed" && !b.reviewed && (
+        <form onSubmit={sendReview} className="mt-5 rounded-3xl border border-line p-6">
+          <h2 className="text-lg font-semibold">How was your stay?</h2>
+          <p className="text-sm text-muted">Your review helps other late travellers.</p>
+          <div className="mt-3 flex gap-1" role="radiogroup" aria-label="Rating">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                type="button"
+                key={n}
+                onClick={() => setStars(n)}
+                aria-label={`${n} star${n > 1 ? "s" : ""}`}
+                className={`text-3xl leading-none ${n <= stars ? "text-clay" : "text-gray-300"}`}
+              >
+                ★
+              </button>
+            ))}
+          </div>
+          <textarea
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            rows={3}
+            maxLength={1000}
+            placeholder="Was it clean? Was the owner helpful at night?"
+            className="mt-3 w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-ink"
+          />
+          {reviewMsg && <p className="mt-2 text-sm text-red-600">{reviewMsg}</p>}
+          <button className="mt-3 w-full bg-clay hover:bg-clay-dark text-white font-semibold rounded-xl py-3 transition">
+            Post review
+          </button>
+        </form>
+      )}
+      {b.reviewed && (
+        <p className="mt-5 text-center text-sm text-muted">⭐ Thanks for reviewing your stay!</p>
+      )}
+
+      {(b.status === "pending" || b.status === "confirmed") && (
+        <button
+          onClick={cancel}
+          disabled={cancelling}
+          className="mt-5 w-full rounded-xl border border-gray-300 py-3 text-sm font-semibold hover:bg-gray-50 disabled:opacity-50"
+        >
+          {cancelling ? "Cancelling…" : "Cancel booking"}
+        </button>
+      )}
 
       <Link href="/trips" className="mt-5 block text-center text-sm font-semibold underline">
         See all your trips

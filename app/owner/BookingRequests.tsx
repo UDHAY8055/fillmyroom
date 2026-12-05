@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 type Booking = {
@@ -8,7 +8,7 @@ type Booking = {
   guest_name: string;
   guest_phone: string;
   arrival_time: string;
-  status: "pending" | "confirmed" | "rejected";
+  status: "pending" | "confirmed" | "rejected" | "cancelled";
   created_at: string;
 };
 
@@ -16,6 +16,7 @@ const STATUS_STYLE = {
   pending: { label: "Waiting", cls: "bg-amber-50 text-amber-700" },
   confirmed: { label: "Confirmed", cls: "bg-green-50 text-green-700" },
   rejected: { label: "Declined", cls: "bg-gray-100 text-muted" },
+  cancelled: { label: "Cancelled by guest", cls: "bg-gray-100 text-muted" },
 };
 
 export default function BookingRequests({
@@ -30,6 +31,10 @@ export default function BookingRequests({
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
+  const roomsRef = useRef(roomsLeft);
+  roomsRef.current = roomsLeft;
+  const changeRef = useRef(onRoomsLeftChange);
+  changeRef.current = onRoomsLeftChange;
 
   const load = useCallback(async () => {
     const { data } = await supabase
@@ -38,25 +43,32 @@ export default function BookingRequests({
       .eq("offer_id", offerId)
       .order("created_at");
     setBookings((data as Booking[]) ?? []);
+    // Rooms can come back when a guest cancels, so re-read the count too
+    const { data: offer } = await supabase
+      .from("tonight_offers")
+      .select("rooms_left")
+      .eq("id", offerId)
+      .maybeSingle();
+    if (offer && typeof offer.rooms_left === "number" && offer.rooms_left !== roomsRef.current) {
+      changeRef.current(offer.rooms_left);
+    }
   }, [offerId]);
 
+  // Check for new requests every 30 seconds
   useEffect(() => {
     load();
+    const timer = setInterval(load, 30000);
+    return () => clearInterval(timer);
   }, [load]);
 
   async function accept(b: Booking) {
     if (roomsLeft < 1) return;
     setBusyId(b.id);
     setError("");
-    const { error: e1 } = await supabase.from("bookings").update({ status: "confirmed" }).eq("id", b.id);
-    if (!e1) {
-      const { error: e2 } = await supabase
-        .from("tonight_offers")
-        .update({ rooms_left: roomsLeft - 1 })
-        .eq("id", offerId);
-      if (e2) setError(e2.message);
-      else onRoomsLeftChange(roomsLeft - 1);
-    } else setError(e1.message);
+    const { data, error } = await supabase.rpc("accept_booking", { p_id: b.id });
+    if (error) setError(error.message);
+    else if (data === "full") setError("No rooms left for tonight.");
+    else if (data !== "confirmed") setError(`Could not accept (${data}).`);
     setBusyId("");
     load();
   }
@@ -64,7 +76,11 @@ export default function BookingRequests({
   async function decline(b: Booking) {
     setBusyId(b.id);
     setError("");
-    const { error } = await supabase.from("bookings").update({ status: "rejected" }).eq("id", b.id);
+    const { error } = await supabase
+      .from("bookings")
+      .update({ status: "rejected" })
+      .eq("id", b.id)
+      .eq("status", "pending");
     if (error) setError(error.message);
     setBusyId("");
     load();

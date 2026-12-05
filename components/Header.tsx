@@ -9,13 +9,20 @@ export default function Header() {
   const router = useRouter();
   const [email, setEmail] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [admin, setAdmin] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
-    const { data } = supabase.auth.onAuthStateChange((_event, session) =>
-      setEmail(session?.user?.email ?? null)
-    );
+    const check = async (mail: string | null) => {
+      setEmail(mail);
+      if (!mail) return setAdmin(false);
+      const { data } = await supabase.rpc("is_admin");
+      setAdmin(!!data);
+    };
+    supabase.auth.getUser().then(({ data }) => check(data.user?.email ?? null));
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      check(session?.user?.email ?? null);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -84,6 +91,9 @@ export default function Header() {
                   <>
                     <p className="px-4 py-2 text-xs text-muted truncate">{email}</p>
                     <Link href="/owner" className={`${item} font-semibold`}>Host dashboard</Link>
+                    {admin && (
+                      <Link href="/admin" className={`${item} font-semibold text-clay`}>Admin · approve places</Link>
+                    )}
                   </>
                 ) : (
                   <>

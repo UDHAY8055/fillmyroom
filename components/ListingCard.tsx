@@ -1,6 +1,7 @@
 import Link from "next/link";
 import HeartButton from "@/components/HeartButton";
 import { discount, isWholePlace, rupees, typeStyle } from "@/lib/listing";
+import { ratingText, type Rating } from "@/lib/ratings";
 
 export type ListingCardData = {
   offerId?: string | null; // tonight's offer (if any)
@@ -14,6 +15,7 @@ export type ListingCardData = {
   roomsLeft?: number | null;
   maxGuests?: number | null;
   latestCheckin?: string | null;
+  rating?: Rating | null;
 };
 
 export default function ListingCard({
@@ -56,9 +58,12 @@ export default function ListingCard({
         )}
         <HeartButton propertyId={data.propertyId} className="absolute top-3 right-3" />
       </div>
-      <h3 className="mt-3 text-sm font-semibold truncate">
-        {s.label} in {data.town}
-      </h3>
+      <div className="mt-3 flex items-start justify-between gap-2">
+        <h3 className="text-sm font-semibold truncate">
+          {s.label} in {data.town}
+        </h3>
+        <span className="shrink-0 text-sm">{ratingText(data.rating)}</span>
+      </div>
       <p className="text-sm text-muted truncate">{data.name}</p>
       {(data.maxGuests || data.latestCheckin) && (
         <p className="text-sm text-muted truncate">

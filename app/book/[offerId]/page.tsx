@@ -11,6 +11,7 @@ import { discount, rupees, typeStyle } from "@/lib/listing";
 import PhotoGallery from "@/components/PhotoGallery";
 import HeartButton from "@/components/HeartButton";
 import ShareButton from "@/components/ShareButton";
+import PlaceExtras from "@/components/PlaceExtras";
 
 type Offer = {
   id: string;
@@ -27,6 +28,8 @@ type Offer = {
     normal_price: number;
     max_guests: number;
     photos: string[];
+    description: string;
+    amenities: string[];
   };
 };
 
@@ -49,7 +52,7 @@ export default function BookPage() {
     supabase
       .from("tonight_offers")
       .select(
-        "id, price, rooms_left, latest_checkin, offer_date, properties(id, name, property_type, town, address, normal_price, max_guests, photos)"
+        "id, price, rooms_left, latest_checkin, offer_date, properties(id, name, property_type, town, address, normal_price, max_guests, photos, description, amenities)"
       )
       .eq("id", offerId)
       .maybeSingle()
@@ -222,6 +225,7 @@ export default function BookPage() {
               </div>
             </div>
           </div>
+          <PlaceExtras propertyId={p.id} description={p.description} amenities={p.amenities} />
         </div>
 
         {/* Booking box */}

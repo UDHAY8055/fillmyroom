@@ -26,6 +26,8 @@ type Property = {
   max_guests: number;
   approved: boolean;
   photos: string[];
+  description?: string;
+  amenities?: string[];
 };
 
 const inputClass =
@@ -246,6 +248,13 @@ export default function OwnerPage() {
                 </div>
               </div>
             </div>
+
+            {!property.description && (
+              <div className="rounded-2xl border border-dashed border-gray-300 p-4 text-sm text-muted">
+                Tip: tap <span className="font-semibold text-ink">Edit details</span> to add a short description and
+                what you offer (Wi-Fi, hot water, parking…). Guests trust places with details.
+              </div>
+            )}
 
             {property.approved ? (
               <TonightOffer

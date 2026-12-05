@@ -10,6 +10,7 @@ import { discount, rupees, typeStyle } from "@/lib/listing";
 import PhotoGallery from "@/components/PhotoGallery";
 import HeartButton from "@/components/HeartButton";
 import ShareButton from "@/components/ShareButton";
+import PlaceExtras from "@/components/PlaceExtras";
 
 type Property = {
   id: string;
@@ -20,6 +21,8 @@ type Property = {
   normal_price: number;
   max_guests: number;
   photos: string[];
+  description: string;
+  amenities: string[];
 };
 
 type Offer = { id: string; price: number; rooms_left: number; latest_checkin: string };
@@ -36,7 +39,7 @@ export default function StayPage() {
     setNight(n);
     supabase
       .from("properties")
-      .select("id, name, property_type, town, address, normal_price, max_guests, photos")
+      .select("id, name, property_type, town, address, normal_price, max_guests, photos, description, amenities")
       .eq("id", id)
       .eq("approved", true)
       .maybeSingle()
@@ -136,6 +139,7 @@ export default function StayPage() {
               </div>
             </div>
           </div>
+          <PlaceExtras propertyId={p.id} description={p.description} amenities={p.amenities} />
         </div>
 
         <div className="md:sticky md:top-24 rounded-3xl border border-line shadow-[0_6px_20px_rgba(0,0,0,0.10)] p-6">

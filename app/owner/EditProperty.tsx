@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { AMENITIES } from "@/lib/listing";
 
 type Editable = {
   id: string;
@@ -9,6 +10,8 @@ type Editable = {
   address: string;
   normal_price: number;
   max_guests: number;
+  description?: string;
+  amenities?: string[];
 };
 
 const inputClass =
@@ -28,6 +31,8 @@ export default function EditProperty({
   const [price, setPrice] = useState(String(property.normal_price));
   const [guests, setGuests] = useState(String(property.max_guests));
   const [phone, setPhone] = useState("");
+  const [description, setDescription] = useState(property.description ?? "");
+  const [amenities, setAmenities] = useState<string[]>(property.amenities ?? []);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -51,6 +56,8 @@ export default function EditProperty({
       address,
       normal_price: Number(price),
       max_guests: Number(guests),
+      description: description.trim(),
+      amenities,
     };
     const { error } = await supabase.from("properties").update(changes).eq("id", property.id);
     if (!error && phone.trim()) {
@@ -116,6 +123,40 @@ export default function EditProperty({
             <span className="text-sm font-semibold">Max guests</span>
             <input required type="number" min="1" value={guests} onChange={(e) => setGuests(e.target.value)} className={`mt-1 ${inputClass}`} />
           </label>
+        </div>
+        <label className="block">
+          <span className="text-sm font-semibold">Describe your place</span>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={4}
+            maxLength={1500}
+            placeholder="e.g. Cosy wooden room with a balcony facing the Dhauladhar range, 5 minutes' walk from the bus stand."
+            className={`mt-1 ${inputClass}`}
+          />
+        </label>
+        <div>
+          <span className="text-sm font-semibold">What do you offer?</span>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {AMENITIES.map((a) => {
+              const on = amenities.includes(a.value);
+              return (
+                <button
+                  type="button"
+                  key={a.value}
+                  onClick={() =>
+                    setAmenities(on ? amenities.filter((x) => x !== a.value) : [...amenities, a.value])
+                  }
+                  className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm text-left transition ${
+                    on ? "border-ink border-2 bg-gray-50 font-semibold" : "border-gray-300 hover:border-ink"
+                  }`}
+                >
+                  <span>{a.icon}</span>
+                  {a.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
         <label className="block">
           <span className="text-sm font-semibold">Phone (shown only to confirmed guests)</span>

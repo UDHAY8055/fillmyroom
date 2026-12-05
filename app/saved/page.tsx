@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { nightDate } from "@/lib/night";
 import { SAVED_EVENT, getSaved } from "@/lib/local";
 import ListingCard, { type ListingCardData } from "@/components/ListingCard";
+import { fetchRatings } from "@/lib/ratings";
 
 type Property = {
   id: string;
@@ -29,7 +30,7 @@ export default function SavedPage() {
         setCards([]);
         return;
       }
-      const [{ data: props }, { data: offers }] = await Promise.all([
+      const [{ data: props }, { data: offers }, ratings] = await Promise.all([
         supabase
           .from("properties")
           .select("id, name, property_type, town, normal_price, max_guests, photos")
@@ -41,6 +42,7 @@ export default function SavedPage() {
           .in("property_id", ids)
           .eq("offer_date", nightDate())
           .gt("rooms_left", 0),
+        fetchRatings(ids),
       ]);
       const offerBy = new Map<string, Offer>();
       ((offers ?? []) as Offer[]).forEach((o) => offerBy.set(o.property_id, o));
@@ -59,6 +61,7 @@ export default function SavedPage() {
             roomsLeft: o?.rooms_left ?? null,
             maxGuests: p.max_guests,
             latestCheckin: o?.latest_checkin ?? null,
+            rating: ratings.get(p.id) ?? null,
           };
         })
         // Available tonight first, then in the order they were saved
