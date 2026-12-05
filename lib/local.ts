@@ -72,3 +72,15 @@ export function getViewed(): string[] {
 export function addViewed(propertyId: string) {
   write(VIEWED_KEY, [propertyId, ...getViewed().filter((id) => id !== propertyId)].slice(0, 20));
 }
+
+// ---------- Recent searches ----------
+const RECENT_KEY = "fmr_recent_searches";
+export type RecentSearch = { name: string; url: string; label: string };
+
+export function getRecentSearches(): RecentSearch[] {
+  return read<RecentSearch[]>(RECENT_KEY, []);
+}
+
+export function addRecentSearch(s: RecentSearch) {
+  write(RECENT_KEY, [s, ...getRecentSearches().filter((x) => x.url !== s.url)].slice(0, 5));
+}

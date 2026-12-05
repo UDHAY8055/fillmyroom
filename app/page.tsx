@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { POPULAR, STATE_COLORS, slugify, tagline } from "@/lib/places";
+import { POPULAR, slugify, tagline } from "@/lib/places";
 import { nightDate } from "@/lib/night";
 import { getViewed } from "@/lib/local";
 import { CATEGORIES, CATEGORY_EVENT } from "@/lib/categories";
@@ -11,6 +11,7 @@ import { fetchRatings, type Rating } from "@/lib/ratings";
 import { openSearch } from "@/lib/search";
 import ListingCard, { type ListingCardData } from "@/components/ListingCard";
 import SearchBar from "@/components/SearchBar";
+import PlaceIcon from "@/components/PlaceIcon";
 
 type Prop = {
   id: string;
@@ -258,7 +259,6 @@ export default function Home() {
 
         <Row title="Destinations for you">
           {destinations.map((p) => {
-            const [from, to] = STATE_COLORS[p.state] ?? ["#C98B6B", "#7A3E22"];
             const photo = townPhoto.get(p.name);
             const n = tonightCount.get(p.name) ?? 0;
             return (
@@ -267,15 +267,12 @@ export default function Home() {
                 href={`/tonight/${slugify(p.name)}`}
                 className="group w-[40%] sm:w-[calc((100%-48px)/3)] md:w-[calc((100%-96px)/5)] xl:w-[calc((100%-216px)/10)] shrink-0 snap-start"
               >
-                <div
-                  className="relative aspect-square rounded-2xl overflow-hidden grid place-items-center text-4xl font-bold text-white/90"
-                  style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
-                >
+                <div className="relative aspect-square rounded-2xl overflow-hidden">
                   {photo ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105" />
                   ) : (
-                    p.name.charAt(0)
+                    <PlaceIcon place={p} fill />
                   )}
                 </div>
                 <h3 className="mt-2 text-[15px] font-semibold truncate">{p.name}</h3>

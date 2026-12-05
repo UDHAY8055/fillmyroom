@@ -2,7 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { POPULAR, STATE_COLORS, searchPlaces, slugify, tagline, type Place } from "@/lib/places";
+import { PLACES, POPULAR, searchPlaces, slugify, tagline, type Place } from "@/lib/places";
+import { COORDS, km } from "@/lib/geo";
+import { addRecentSearch, getRecentSearches, type RecentSearch } from "@/lib/local";
+import PlaceIcon from "@/components/PlaceIcon";
 import { nightDate, stayDates, todayDate } from "@/lib/night";
 import { fmtDay, fmtRange, nightsBetween } from "@/lib/dates";
 import Calendar from "@/components/Calendar";
@@ -16,18 +19,6 @@ const GUEST_ROWS: { key: keyof Guests; title: string; sub: string }[] = [
   { key: "infants", title: "Infants", sub: "Under 2" },
   { key: "pets", title: "Pets", sub: "Only places that allow pets" },
 ];
-
-function PlaceTile({ p }: { p: Place }) {
-  const [from, to] = STATE_COLORS[p.state] ?? ["#C98B6B", "#7A3E22"];
-  return (
-    <span
-      className="w-14 h-14 shrink-0 rounded-xl grid place-items-center text-white text-lg font-bold"
-      style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
-    >
-      {p.name.charAt(0)}
-    </span>
-  );
-}
 
 function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
   return (
@@ -92,13 +83,39 @@ export default function SearchBar({
   });
   const [needDates, setNeedDates] = useState(false);
   const [stackWhen, setStackWhen] = useState(false);
+  const [recent, setRecent] = useState<RecentSearch[]>([]);
+  const [near, setNear] = useState<{ status: "idle" | "locating" | "done" | "error"; list: { place: Place; dist: number }[]; msg?: string }>({
+    status: "idle",
+    list: [],
+  });
   const boxRef = useRef<HTMLDivElement>(null);
   const whereRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setNight(stayDates(nightDate()));
     setToday(todayDate());
+    setRecent(getRecentSearches().slice(0, 3));
   }, []);
+
+  function findNearby() {
+    if (!("geolocation" in navigator)) {
+      setNear({ status: "error", list: [], msg: "Your browser can't share location." });
+      return;
+    }
+    setNear({ status: "locating", list: [] });
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const me: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+        const list = PLACES.filter((p) => COORDS[p.name])
+          .map((p) => ({ place: p, dist: km(me, COORDS[p.name]) }))
+          .sort((a, b) => a.dist - b.dist)
+          .slice(0, 6);
+        setNear({ status: "done", list });
+      },
+      () => setNear({ status: "error", list: [], msg: "Location is off. Allow location access, or type a place." }),
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 }
+    );
+  }
 
   useEffect(() => {
     if (startOpen === "where") whereRef.current?.focus();
@@ -121,7 +138,7 @@ export default function SearchBar({
     };
   }, [layout]);
 
-  const results = query.trim() && query !== picked?.name ? searchPlaces(query, 7) : POPULAR.slice(0, 8);
+  const results = query.trim() && query !== picked?.name ? searchPlaces(query, 7) : POPULAR.slice(0, 7);
   const showingSuggestions = !(query.trim() && query !== picked?.name);
 
   function choose(p: Place) {
@@ -149,12 +166,16 @@ export default function SearchBar({
         return;
       }
       setPanel(null);
-      router.push(staysUrl(slugify(place.name), range.start, range.end, guests));
+      const url = staysUrl(slugify(place.name), range.start, range.end, guests);
+      addRecentSearch({ name: place.name, url, label: `${fmtRange(range.start, range.end)} · ${guestLabel(guests) === "Add guests" ? "1 guest" : guestLabel(guests)}` });
+      router.push(url);
       onSearched?.();
       return;
     }
     setPanel(null);
-    router.push(searchUrl(slugify(place.name), guests));
+    const url = searchUrl(slugify(place.name), guests);
+    addRecentSearch({ name: place.name, url, label: `Tonight · ${guestLabel(guests) === "Add guests" ? "1 guest" : guestLabel(guests)}` });
+    router.push(url);
     onSearched?.();
   }
 
@@ -177,12 +198,78 @@ export default function SearchBar({
   };
 
   // ---------- Panels ----------
+  const row = "w-full flex items-center gap-4 rounded-xl px-2 py-2 text-left hover:bg-gray-100";
   const wherePanel = (
     <div>
-      {needPlace && <p className="px-2 pb-2 text-sm text-red-600">Choose where you&apos;re staying tonight.</p>}
-      <p className="px-2 pb-2 text-xs font-semibold text-muted">
-        {showingSuggestions ? "Popular tonight" : "Places"}
-      </p>
+      {needPlace && <p className="px-2 pb-2 text-sm text-red-600">Choose where you&apos;re staying.</p>}
+
+      {showingSuggestions && recent.length > 0 && (
+        <div className="mb-3">
+          <p className="px-2 pb-2 text-xs font-semibold text-muted">Recent searches</p>
+          {recent.map((r) => (
+            <button
+              type="button"
+              key={r.url}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setPanel(null);
+                router.push(r.url);
+                onSearched?.();
+              }}
+              className={row}
+            >
+              <PlaceIcon kind="recent" />
+              <span className="min-w-0">
+                <span className="block font-medium truncate">{r.name}</span>
+                <span className="block text-sm text-muted truncate">{r.label}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {showingSuggestions && (
+        <>
+          <p className="px-2 pb-2 text-xs font-semibold text-muted">Suggested destinations</p>
+          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={findNearby} className={row}>
+            <PlaceIcon kind="nearby" />
+            <span>
+              <span className="block font-medium">Nearby</span>
+              <span className={`block text-sm ${near.status === "error" ? "text-red-600" : "text-muted"}`}>
+                {near.status === "locating"
+                  ? "Finding where you are…"
+                  : near.status === "error"
+                    ? near.msg
+                    : near.status === "done"
+                      ? "Closest places to you"
+                      : "Find places around you"}
+              </span>
+            </span>
+          </button>
+          {near.status === "done" &&
+            near.list.map(({ place: p, dist }) => (
+              <button
+                type="button"
+                key={`near-${p.name}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(p)}
+                className={`${row} pl-6`}
+              >
+                <PlaceIcon place={p} size={48} />
+                <span className="min-w-0">
+                  <span className="block font-medium truncate">
+                    {p.name}, <span className="font-normal text-muted">{p.state}</span>
+                  </span>
+                  <span className="block text-sm text-muted truncate">
+                    {dist < 5 ? "You're here" : `About ${Math.round(dist)} km away`}
+                  </span>
+                </span>
+              </button>
+            ))}
+        </>
+      )}
+
+      {!showingSuggestions && <p className="px-2 pb-2 text-xs font-semibold text-muted">Places</p>}
       {results.length === 0 && <p className="px-2 py-3 text-sm text-muted">No places found. Try a nearby town.</p>}
       {results.map((p, i) => (
         <button
@@ -193,13 +280,13 @@ export default function SearchBar({
           onMouseEnter={() => setHl(i)}
           className={`w-full flex items-center gap-4 rounded-xl px-2 py-2 text-left ${i === hl ? "bg-gray-100" : ""}`}
         >
-          <PlaceTile p={p} />
+          <PlaceIcon place={p} />
           <span className="min-w-0">
             <span className="block font-medium truncate">
               {p.name}
               {!showingSuggestions && <span className="text-muted font-normal">, {p.state}</span>}
             </span>
-            <span className="block text-sm text-muted truncate">{showingSuggestions ? tagline(p) : tagline(p) === p.state ? "" : tagline(p)}</span>
+            <span className="block text-sm text-muted truncate">{tagline(p) === p.state && !showingSuggestions ? "" : tagline(p)}</span>
           </span>
         </button>
       ))}
