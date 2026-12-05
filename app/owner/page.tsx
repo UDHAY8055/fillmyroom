@@ -64,6 +64,7 @@ export default function OwnerPage() {
         .from("properties")
         .select("*")
         .eq("owner_id", data.user.id)
+        .order("created_at", { ascending: true })
         .limit(1);
       setProperty((rows?.[0] as Property) ?? null);
     });

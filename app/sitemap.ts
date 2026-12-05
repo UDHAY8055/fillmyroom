@@ -4,7 +4,7 @@ import { SITE_URL } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const popular = new Set(POPULAR.map((p) => p.name));
-  const pages = ["", "/host", "/help", "/about", "/terms", "/privacy"].map((path) => ({
+  const pages = ["", "/destinations", "/host", "/help", "/about", "/terms", "/privacy"].map((path) => ({
     url: `${SITE_URL}${path}`,
     changeFrequency: path === "" ? ("daily" as const) : ("monthly" as const),
     priority: path === "" ? 1 : 0.5,

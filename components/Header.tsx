@@ -217,6 +217,9 @@ export default function Header() {
                       <span className="text-lg">🛡️</span> Admin · approve places
                     </Link>
                   )}
+                  <Link href="/destinations" className={item}>
+                    <span className="text-lg">🗺️</span> All destinations
+                  </Link>
                   <Link href="/help" className={item}>
                     <span className="text-lg">❓</span> Help Centre
                   </Link>

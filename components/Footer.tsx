@@ -5,6 +5,7 @@ const COLUMNS = [
     title: "Support",
     links: [
       { href: "/help", label: "Help centre" },
+      { href: "/destinations", label: "All destinations" },
       { href: "/help#travellers", label: "Booking a room" },
       { href: "/help#safety", label: "Safety" },
     ],

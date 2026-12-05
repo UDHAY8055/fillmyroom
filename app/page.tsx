@@ -257,7 +257,7 @@ export default function Home() {
           ))}
         </Row>
 
-        <Row title="Destinations for you">
+        <Row title="Destinations for you" href="/destinations">
           {destinations.map((p) => {
             const photo = townPhoto.get(p.name);
             const n = tonightCount.get(p.name) ?? 0;

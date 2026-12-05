@@ -1,48 +1,11 @@
-export type Place = { name: string; state: string };
+import { REGIONS } from "@/lib/regions";
 
-const RAW: Record<string, string[]> = {
-  "Himachal Pradesh": [
-    "Manali", "Old Manali", "Solang", "Kasol", "Tosh", "Malana", "Jibhi", "Tirthan Valley",
-    "Kullu", "Bhuntar", "Naggar", "Shimla", "Kufri", "Mashobra", "Narkanda", "Chail",
-    "Kasauli", "Solan", "Parwanoo", "Dharamshala", "McLeod Ganj", "Bhagsu", "Dharamkot",
-    "Bir Billing", "Palampur", "Dalhousie", "Khajjiar", "Chamba", "Kaza", "Keylong",
-    "Sissu", "Kalpa", "Sangla", "Chitkul", "Rekong Peo", "Mandi", "Barot", "Bilaspur",
-    "Hamirpur", "Una", "Nahan",
-  ],
-  Uttarakhand: [
-    "Rishikesh", "Haridwar", "Dehradun", "Mussoorie", "Landour", "Dhanaulti", "Kanatal",
-    "Nainital", "Bhimtal", "Mukteshwar", "Ranikhet", "Almora", "Kausani", "Binsar",
-    "Jim Corbett", "Ramnagar", "Auli", "Joshimath", "Chopta", "Lansdowne", "Chakrata",
-    "Tehri", "Kedarnath", "Badrinath", "Guptkashi", "Uttarkashi", "Pithoragarh",
-    "Munsiyari", "Rudraprayag", "Devprayag", "Haldwani", "Kathgodam",
-  ],
-  "Jammu & Kashmir": [
-    "Srinagar", "Gulmarg", "Pahalgam", "Sonamarg", "Patnitop", "Jammu", "Katra",
-    "Doodhpathri", "Yusmarg", "Bhaderwah",
-  ],
-  Ladakh: ["Leh", "Nubra Valley", "Hunder", "Turtuk", "Pangong", "Kargil"],
-  Punjab: [
-    "Amritsar", "Ludhiana", "Jalandhar", "Patiala", "Mohali", "Kharar", "Zirakpur",
-    "Bathinda", "Anandpur Sahib", "Pathankot", "Rupnagar",
-  ],
-  Chandigarh: ["Chandigarh"],
-  Haryana: [
-    "Panchkula", "Morni Hills", "Gurugram", "Faridabad", "Kurukshetra", "Ambala",
-    "Karnal", "Panipat", "Sonipat", "Hisar", "Rohtak",
-  ],
-  Delhi: ["Delhi", "New Delhi"],
-  "Uttar Pradesh": [
-    "Agra", "Mathura", "Vrindavan", "Varanasi", "Prayagraj", "Ayodhya", "Lucknow",
-    "Noida", "Greater Noida", "Ghaziabad", "Meerut", "Kanpur", "Gorakhpur", "Jhansi",
-  ],
-  Rajasthan: [
-    "Jaipur", "Udaipur", "Jodhpur", "Jaisalmer", "Pushkar", "Ajmer", "Mount Abu",
-    "Bikaner", "Sawai Madhopur", "Neemrana", "Chittorgarh", "Kumbhalgarh", "Alwar",
-  ],
-};
+export type Place = { name: string; state: string; district?: string };
 
-export const PLACES: Place[] = Object.entries(RAW).flatMap(([state, names]) =>
-  names.map((name) => ({ name, state }))
+export const STATES = REGIONS.map(([state]) => state);
+
+export const PLACES: Place[] = REGIONS.flatMap(([state, districts]) =>
+  districts.flatMap(([district, places]) => places.map(([name]) => ({ name, state, district })))
 );
 
 // "McLeod Ganj" -> "mcleod-ganj" (used in page links)
@@ -66,7 +29,9 @@ export function searchPlaces(query: string, limit = 6): Place[] {
     (p) =>
       !starts.includes(p) &&
       !word.includes(p) &&
-      (p.name.toLowerCase().includes(q) || p.state.toLowerCase().includes(q))
+      (p.name.toLowerCase().includes(q) ||
+        p.state.toLowerCase().includes(q) ||
+        (p.district ?? "").toLowerCase().includes(q))
   );
   return [...starts, ...word, ...contains].slice(0, limit);
 }
@@ -125,4 +90,5 @@ export const TAGLINES: Record<string, string> = {
   "Tirthan Valley": "Trout streams and forests",
 };
 
-export const tagline = (p: Place) => TAGLINES[p.name] ?? p.state;
+export const tagline = (p: Place) =>
+  TAGLINES[p.name] ?? (p.district && p.district !== p.name ? `${p.district} district, ${p.state}` : p.state);
