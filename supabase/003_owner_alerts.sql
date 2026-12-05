@@ -1,0 +1,4 @@
+-- Applied via Supabase connector (migration: owner_email_alerts)
+-- After a booking or stay request is inserted, pg_net calls the notify-owner Edge Function,
+-- which emails the owner once (bookings.notified_at / reservations.notified_at).
+-- Email login is set as Edge Function secrets: SMTP_USER, SMTP_PASS (optional SMTP_HOST, SMTP_PORT, SMTP_FROM).
