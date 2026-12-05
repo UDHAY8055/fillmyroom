@@ -29,3 +29,11 @@ export function openSearch() {
     window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
   } catch {}
 }
+
+// e.g. /stays/manali?checkin=2026-12-12&checkout=2026-12-15&guests=2
+export function staysUrl(slug: string, checkin: string, checkout: string, g: Guests) {
+  const q = new URLSearchParams({ checkin, checkout });
+  if (guestCount(g) > 1) q.set("guests", String(guestCount(g)));
+  if (g.pets > 0) q.set("pets", "1");
+  return `/stays/${slug}?${q.toString()}`;
+}

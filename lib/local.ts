@@ -44,15 +44,15 @@ export function toggleSaved(propertyId: string): boolean {
 }
 
 // ---------- Trips (booking ids) ----------
-export type Trip = { id: string; at: string };
+export type Trip = { id: string; at: string; kind?: "tonight" | "stay" };
 
 export function getTrips(): Trip[] {
   return read<Trip[]>(TRIPS_KEY, []);
 }
 
-export function addTrip(bookingId: string) {
+export function addTrip(bookingId: string, kind: "tonight" | "stay" = "tonight") {
   const list = getTrips().filter((t) => t.id !== bookingId);
-  write(TRIPS_KEY, [{ id: bookingId, at: new Date().toISOString() }, ...list].slice(0, 50));
+  write(TRIPS_KEY, [{ id: bookingId, at: new Date().toISOString(), kind }, ...list].slice(0, 50));
 }
 
 export function removeTrip(bookingId: string) {

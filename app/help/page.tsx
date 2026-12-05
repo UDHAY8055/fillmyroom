@@ -24,6 +24,10 @@ const SECTIONS = [
         a: "After you send a request, tap \"Track your booking\". The page turns green when the owner accepts, and shows their phone number and directions. You'll also find it under Trips.",
       },
       {
+        q: "Can I book for future dates?",
+        a: "Yes. In the search, tap When → Dates and pick check-in and checkout. Planned stays are at the owner's usual price; half price is only for tonight's empty rooms. The owner confirms your request, and you pay at the property.",
+      },
+      {
         q: "How do I pay?",
         a: "Directly to the owner when you arrive, usually in cash or UPI. FillMyRoom never asks you to pay online.",
       },

@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { findPlace } from "@/lib/places";
 import { CATEGORIES, CATEGORY_EVENT } from "@/lib/categories";
 import { OPEN_SEARCH_EVENT, openSearch } from "@/lib/search";
 import SearchBar from "@/components/SearchBar";
+import { fmtRange, isDay } from "@/lib/dates";
 
 const searchIcon = (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round">
@@ -19,6 +20,7 @@ const searchIcon = (
 export default function Header() {
   const router = useRouter();
   const path = usePathname() ?? "/";
+  const params = useSearchParams();
   const isHome = path === "/";
   const [email, setEmail] = useState<string | null>(null);
   const [admin, setAdmin] = useState(false);
@@ -86,8 +88,18 @@ export default function Header() {
     router.push("/");
   }
 
-  const townSlug = path.startsWith("/tonight/") ? path.split("/")[2] : null;
+  const townSlug = path.startsWith("/tonight/") || path.startsWith("/stays/") ? path.split("/")[2] : null;
   const currentPlace = townSlug ? findPlace(townSlug) ?? null : null;
+  const ci = params?.get("checkin");
+  const co = params?.get("checkout");
+  const range = path.startsWith("/stays/") && isDay(ci) && isDay(co) ? { start: ci, end: co } : null;
+  const guestsParam = Number(params?.get("guests")) || 0;
+  const searchProps = {
+    initialPlace: currentPlace,
+    initialMode: range ? ("dates" as const) : ("tonight" as const),
+    initialRange: range,
+    initialGuests: { adults: guestsParam, children: 0, infants: 0, pets: params?.get("pets") === "1" ? 1 : 0 },
+  };
   const showTabs = isHome && !scrolled && !searchOpen;
   const item = "flex items-center gap-3 px-5 py-3 text-sm hover:bg-gray-50";
 
@@ -126,9 +138,11 @@ export default function Header() {
                 <span className="text-lg mr-2">🏡</span>
                 <span className="truncate max-w-[180px]">{currentPlace ? currentPlace.name : "Anywhere"}</span>
                 <span className="mx-4 h-6 w-px bg-line" />
-                <span>Tonight</span>
+                <span>{range ? fmtRange(range.start, range.end) : "Tonight"}</span>
                 <span className="mx-4 h-6 w-px bg-line" />
-                <span className="font-normal text-muted">Add guests</span>
+                <span className={guestsParam ? "" : "font-normal text-muted"}>
+                  {guestsParam ? `${guestsParam} guest${guestsParam > 1 ? "s" : ""}` : "Add guests"}
+                </span>
                 <span className="ml-3 w-9 h-9 rounded-full bg-clay text-white grid place-items-center">{searchIcon}</span>
               </button>
             )}
@@ -139,7 +153,7 @@ export default function Header() {
               className="md:hidden w-full flex items-center justify-center gap-2 rounded-full border border-line shadow-[0_3px_12px_rgba(0,0,0,0.10)] py-3 text-sm font-semibold"
             >
               {searchIcon}
-              {currentPlace ? `${currentPlace.name} · Tonight` : "Where to tonight?"}
+              {currentPlace ? `${currentPlace.name} · ${range ? fmtRange(range.start, range.end) : "Tonight"}` : "Where to tonight?"}
             </button>
           </div>
 
@@ -246,7 +260,7 @@ export default function Header() {
         {/* Expanded search (from the compact pill) */}
         {searchOpen && (
           <div className="hidden md:block bg-white border-b border-line pb-8 pt-2 px-10">
-            <SearchBar initialPlace={currentPlace} startOpen="where" onSearched={() => setSearchOpen(false)} />
+            <SearchBar {...searchProps} startOpen="where" onSearched={() => setSearchOpen(false)} />
           </div>
         )}
       </header>
@@ -264,7 +278,7 @@ export default function Header() {
             >
               ×
             </button>
-            <SearchBar layout="stack" initialPlace={currentPlace} onSearched={() => setSearchOpen(false)} />
+            <SearchBar {...searchProps} layout="stack" onSearched={() => setSearchOpen(false)} />
           </div>
         </>
       )}

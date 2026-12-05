@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       // Private pages: dashboards, personal bookings, per-device lists
-      disallow: ["/owner", "/admin", "/booking/", "/trips", "/saved"],
+      disallow: ["/owner", "/admin", "/booking/", "/reservation/", "/trips", "/saved"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };

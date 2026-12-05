@@ -20,6 +20,8 @@ export type ListingCardData = {
   maxGuests?: number | null;
   latestCheckin?: string | null;
   rating?: Rating | null;
+  // Future dates search: show the total for these nights
+  stay?: { checkin: string; checkout: string; nights: number; guests?: number } | null;
 };
 
 export const isGuestFavourite = (r?: Rating | null) => !!r && r.count >= 3 && r.avg >= 4.8;
@@ -30,7 +32,8 @@ const arrow =
 export default function ListingCard({ data, className = "" }: { data: ListingCardData; className?: string }) {
   const s = typeStyle(data.propertyType);
   const photos = data.photos && data.photos.length ? data.photos.slice(0, 5) : data.photo ? [data.photo] : [];
-  const available = !!data.offerId && data.price != null;
+  const stay = data.stay ?? null;
+  const available = !stay && !!data.offerId && data.price != null;
   const off = available ? discount(data.price!, data.normalPrice) : 0;
   const fav = isGuestFavourite(data.rating);
   const [idx, setIdx] = useState(0);
@@ -46,7 +49,11 @@ export default function ListingCard({ data, className = "" }: { data: ListingCar
     setIdx(next);
   }
 
-  const href = available ? `/book/${data.offerId}` : `/stay/${data.propertyId}`;
+  const href = stay
+    ? `/stay/${data.propertyId}?checkin=${stay.checkin}&checkout=${stay.checkout}${stay.guests && stay.guests > 1 ? `&guests=${stay.guests}` : ""}`
+    : available
+      ? `/book/${data.offerId}`
+      : `/stay/${data.propertyId}`;
 
   return (
     <Link href={href} className={`group block ${className}`}>
@@ -87,7 +94,7 @@ export default function ListingCard({ data, className = "" }: { data: ListingCar
           <span className="absolute top-3 left-3 bg-white text-ink text-[13px] font-semibold rounded-full px-3 py-1.5 shadow">
             {off}% off tonight
           </span>
-        ) : !available ? (
+        ) : !available && !stay ? (
           <span className="absolute top-3 left-3 bg-white/90 text-muted text-[13px] font-semibold rounded-full px-3 py-1.5 shadow">
             Not posted tonight
           </span>
@@ -144,7 +151,12 @@ export default function ListingCard({ data, className = "" }: { data: ListingCar
         </p>
       ) : null}
       <p className="mt-1 text-[15px]">
-        {available ? (
+        {stay ? (
+          <>
+            <span className="font-semibold">{rupees(data.normalPrice)}</span> night ·{" "}
+            <span className="underline decoration-1 underline-offset-2">{rupees(data.normalPrice * stay.nights)} total</span>
+          </>
+        ) : available ? (
           <>
             <span className="text-muted line-through">{rupees(data.normalPrice)}</span>{" "}
             <span className="font-semibold underline decoration-1 underline-offset-2">{rupees(data.price!)}</span> tonight

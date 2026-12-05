@@ -3,8 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { POPULAR, STATE_COLORS, searchPlaces, slugify, tagline, type Place } from "@/lib/places";
-import { nightDate, stayDates } from "@/lib/night";
-import { NO_GUESTS, guestCount, guestLabel, searchUrl, type Guests } from "@/lib/search";
+import { nightDate, stayDates, todayDate } from "@/lib/night";
+import { fmtDay, fmtRange, nightsBetween } from "@/lib/dates";
+import Calendar from "@/components/Calendar";
+import { NO_GUESTS, guestCount, guestLabel, searchUrl, staysUrl, type Guests } from "@/lib/search";
 
 type Panel = "where" | "when" | "who" | null;
 
@@ -62,12 +64,16 @@ export default function SearchBar({
   initialGuests = NO_GUESTS,
   layout = "bar",
   startOpen = null,
+  initialMode = "tonight",
+  initialRange = null,
   onSearched,
 }: {
   initialPlace?: Place | null;
   initialGuests?: Guests;
   layout?: "bar" | "stack";
   startOpen?: Panel;
+  initialMode?: "tonight" | "dates";
+  initialRange?: { start: string; end: string } | null;
   onSearched?: () => void;
 }) {
   const router = useRouter();
@@ -78,11 +84,20 @@ export default function SearchBar({
   const [hl, setHl] = useState(0);
   const [needPlace, setNeedPlace] = useState(false);
   const [night, setNight] = useState<{ checkIn: string; checkOut: string } | null>(null);
+  const [today, setToday] = useState("");
+  const [mode, setMode] = useState<"tonight" | "dates">(initialMode);
+  const [range, setRange] = useState<{ start: string | null; end: string | null }>({
+    start: initialRange?.start ?? null,
+    end: initialRange?.end ?? null,
+  });
+  const [needDates, setNeedDates] = useState(false);
+  const [stackWhen, setStackWhen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const whereRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setNight(stayDates(nightDate()));
+    setToday(todayDate());
   }, []);
 
   useEffect(() => {
@@ -126,10 +141,33 @@ export default function SearchBar({
       whereRef.current?.focus();
       return;
     }
+    if (mode === "dates") {
+      if (!range.start || !range.end) {
+        setNeedDates(true);
+        setPanel("when");
+        setStackWhen(true);
+        return;
+      }
+      setPanel(null);
+      router.push(staysUrl(slugify(place.name), range.start, range.end, guests));
+      onSearched?.();
+      return;
+    }
     setPanel(null);
     router.push(searchUrl(slugify(place.name), guests));
     onSearched?.();
   }
+
+  const whenLabel =
+    mode === "tonight"
+      ? night
+        ? `Tonight, ${night.checkIn}`
+        : "Tonight"
+      : range.start && range.end
+        ? fmtRange(range.start, range.end)
+        : range.start
+          ? `${fmtDay(range.start)} – checkout?`
+          : "Add dates";
 
   const setG = (k: keyof Guests, n: number) => {
     const next = { ...guests, [k]: n };
@@ -168,13 +206,28 @@ export default function SearchBar({
     </div>
   );
 
-  const whenPanel = (
-    <div className="p-2">
-      <div className="flex justify-center">
-        <div className="inline-flex rounded-full bg-gray-100 p-1 text-sm font-semibold">
-          <span className="rounded-full bg-white px-6 py-2 shadow-sm">Tonight</span>
-        </div>
+  const modeSwitch = (
+    <div className="flex justify-center">
+      <div className="inline-flex rounded-full bg-gray-100 p-1 text-sm font-semibold">
+        {(["dates", "tonight"] as const).map((m) => (
+          <button
+            type="button"
+            key={m}
+            onClick={() => {
+              setMode(m);
+              setNeedDates(false);
+            }}
+            className={`rounded-full px-8 py-2 transition ${mode === m ? "bg-white shadow-sm" : "text-muted hover:text-ink"}`}
+          >
+            {m === "dates" ? "Dates" : "Tonight 🌙"}
+          </button>
+        ))}
       </div>
+    </div>
+  );
+
+  const tonightCards = (
+    <>
       <div className="mt-5 grid sm:grid-cols-2 gap-3">
         <div className="rounded-2xl border-2 border-ink p-4">
           <p className="text-xs font-bold uppercase tracking-wide">Check-in</p>
@@ -188,9 +241,49 @@ export default function SearchBar({
         </div>
       </div>
       <p className="mt-4 text-sm text-muted">
-        🌙 FillMyRoom shows rooms owners couldn&apos;t fill <span className="text-ink font-semibold">tonight</span>, at up to
-        half price. Arriving after midnight? Until 6 AM you&apos;re still booking last night.
+        🌙 Rooms owners couldn&apos;t fill <span className="text-ink font-semibold">tonight</span>, at up to half price.
+        Arriving after midnight? Until 6 AM you&apos;re still booking last night.
       </p>
+    </>
+  );
+
+  const datesPicker = (months: 1 | 2) =>
+    today ? (
+      <div className="mt-6">
+        <Calendar
+          today={today}
+          months={months}
+          start={range.start}
+          end={range.end}
+          onRange={(st, en) => {
+            setRange({ start: st, end: en });
+            setNeedDates(false);
+            if (st && en && layout === "bar") setPanel("who");
+          }}
+        />
+        <div className="mt-4 flex items-center justify-between text-sm">
+          <span className={needDates ? "text-red-600 font-semibold" : "text-muted"}>
+            {needDates
+              ? "Choose your check-in and checkout dates."
+              : range.start && range.end
+                ? `${nightsBetween(range.start, range.end)} night${nightsBetween(range.start, range.end) > 1 ? "s" : ""} · usual prices · owner confirms`
+                : range.start
+                  ? "Now pick your checkout date"
+                  : "Pick your check-in date"}
+          </span>
+          {(range.start || range.end) && (
+            <button type="button" onClick={() => setRange({ start: null, end: null })} className="font-semibold underline">
+              Clear dates
+            </button>
+          )}
+        </div>
+      </div>
+    ) : null;
+
+  const whenPanel = (
+    <div className="p-2">
+      {modeSwitch}
+      {mode === "tonight" ? tonightCards : datesPicker(2)}
     </div>
   );
 
@@ -245,10 +338,21 @@ export default function SearchBar({
           </div>
           <div className="mt-3 max-h-[38vh] overflow-y-auto">{wherePanel}</div>
         </div>
-        <div className={`${card} px-5 py-4 flex justify-between items-center`}>
-          <span className="text-sm text-muted">When</span>
-          <span className="text-sm font-semibold">{night ? `Tonight · ${night.checkIn}` : "Tonight"}</span>
-        </div>
+        {stackWhen ? (
+          <div className={`${card} p-5`}>
+            <h2 className="text-2xl font-bold mb-4">When?</h2>
+            {modeSwitch}
+            {mode === "tonight" ? tonightCards : datesPicker(1)}
+            <button type="button" onClick={() => setStackWhen(false)} className="mt-4 w-full rounded-xl border border-ink py-2.5 text-sm font-semibold">
+              Done
+            </button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setStackWhen(true)} className={`${card} w-full px-5 py-4 flex justify-between items-center`}>
+            <span className="text-sm text-muted">When</span>
+            <span className="text-sm font-semibold">{whenLabel}</span>
+          </button>
+        )}
         <div className={`${card} px-5 py-4`}>
           <h2 className="text-lg font-bold">Who&apos;s coming?</h2>
           {whoPanel}
@@ -307,7 +411,7 @@ export default function SearchBar({
 
         <button type="button" className={`${seg("when")} px-6 py-3.5 text-left`} onClick={() => setPanel(panel === "when" ? null : "when")}>
           <span className="block text-xs font-semibold">When</span>
-          <span className="block text-sm text-muted truncate">{night ? `Tonight, ${night.checkIn}` : "Tonight"}</span>
+          <span className={`block text-sm truncate ${mode === "dates" && range.start ? "text-ink" : "text-muted"}`}>{whenLabel}</span>
         </button>
 
         <div className={`${seg("who")} flex items-center justify-between gap-2 pl-6 pr-2 py-2`}>

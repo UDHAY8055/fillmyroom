@@ -7,6 +7,8 @@ import TonightOffer from "./TonightOffer";
 import PlaceSearch from "@/components/PlaceSearch";
 import PhotoManager from "./PhotoManager";
 import EditProperty from "./EditProperty";
+import FutureRequests from "./FutureRequests";
+import BlockDates from "./BlockDates";
 import Link from "next/link";
 
 const TYPES = [
@@ -48,6 +50,7 @@ export default function OwnerPage() {
   const [guests, setGuests] = useState("2");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [calKey, setCalKey] = useState(0);
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -107,7 +110,7 @@ export default function OwnerPage() {
   }
 
   return (
-    <main className="max-w-2xl mx-auto px-5 py-8 w-full">
+    <main className="max-w-3xl mx-auto px-5 py-8 w-full">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Host dashboard</h1>
@@ -270,6 +273,13 @@ export default function OwnerPage() {
                   booked much faster.
                 </p>
               </div>
+            )}
+
+            {property.approved && (
+              <>
+                <FutureRequests propertyId={property.id} onChange={() => setCalKey((k) => k + 1)} />
+                <BlockDates propertyId={property.id} refreshKey={calKey} />
+              </>
             )}
 
             <PhotoManager

@@ -19,3 +19,7 @@ export function stayDates(night: string) {
     });
   return { checkIn: fmt(d), checkOut: fmt(d + 1) };
 }
+// Today's calendar date in India, e.g. "2026-12-06" (call only in effects/handlers)
+export function todayDate(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
