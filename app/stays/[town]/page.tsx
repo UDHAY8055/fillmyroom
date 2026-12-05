@@ -11,6 +11,10 @@ import { todayDate } from "@/lib/night";
 import { AMENITIES } from "@/lib/listing";
 import { fetchRatings, type Rating } from "@/lib/ratings";
 import { openSearch } from "@/lib/search";
+import { pinFor } from "@/lib/geo";
+import { rupees } from "@/lib/listing";
+import MapLayout from "@/components/MapLayout";
+import type { Pin } from "@/components/ResultsMap";
 
 type Prop = {
   id: string;
@@ -96,6 +100,25 @@ export default function StaysPage() {
     else list.sort((a, b) => a.normal_price - b.normal_price);
     return list;
   }, [props, type, amen, favOnly, sort, ratings]);
+
+  const pins = useMemo<Pin[]>(() => {
+    const out: Pin[] = [];
+    for (const p of shown ?? []) {
+      const at = pinFor(p.id, p.town);
+      if (!at) continue;
+      out.push({
+        id: p.id,
+        lat: at[0],
+        lng: at[1],
+        label: rupees(p.normal_price * nights),
+        href: `/stay/${p.id}?checkin=${checkin}&checkout=${checkout}${guests > 1 ? `&guests=${guests}` : ""}`,
+        name: p.name,
+        sub: `${nights} night${nights > 1 ? "s" : ""} · ${fmtRange(checkin, checkout)}`,
+        photo: p.photos?.[0] ?? null,
+      });
+    }
+    return out;
+  }, [shown, nights, checkin, checkout, guests]);
 
   const chip = (on: boolean) =>
     `shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm transition ${
@@ -190,10 +213,12 @@ export default function StaysPage() {
         )}
 
         {shown !== null && shown.length > 0 && (
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
+          <MapLayout pins={pins}>
+            {(hover) => (
+          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-10">
             {shown.map((p) => (
+              <div key={p.id} onMouseEnter={() => hover(p.id)} onMouseLeave={() => hover(null)}>
               <ListingCard
-                key={p.id}
                 data={{
                   propertyId: p.id,
                   name: p.name,
@@ -206,8 +231,11 @@ export default function StaysPage() {
                   stay: { checkin, checkout, nights, guests },
                 }}
               />
+              </div>
             ))}
           </div>
+            )}
+          </MapLayout>
         )}
       </div>
     </main>

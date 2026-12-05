@@ -14,3 +14,21 @@ body {
   background: #ffffff;
   color: var(--color-ink);
 }
+/* Map price pins (search results map) */
+.fmr-pin-wrap { background: none; border: 0; }
+.fmr-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  background: #fff;
+  color: #222;
+  font: 700 14px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding: 7px 11px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s, color 0.15s;
+}
+.fmr-pin:hover { transform: translate(-50%, -50%) scale(1.08); }
+.fmr-pin.is-active { background: #222; color: #fff; transform: translate(-50%, -50%) scale(1.08); }
+.leaflet-container { font-family: inherit; }

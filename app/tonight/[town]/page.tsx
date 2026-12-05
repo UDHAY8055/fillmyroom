@@ -10,6 +10,9 @@ import { nightDate, stayDates } from "@/lib/night";
 import { AMENITIES, discount, rupees } from "@/lib/listing";
 import { fetchRatings, type Rating } from "@/lib/ratings";
 import { openSearch } from "@/lib/search";
+import { pinFor } from "@/lib/geo";
+import MapLayout from "@/components/MapLayout";
+import type { Pin } from "@/components/ResultsMap";
 
 type Prop = {
   id: string;
@@ -113,6 +116,26 @@ export default function TonightPage() {
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offers, type, maxPrice, amen, favOnly, sort, ratings]);
+
+  const pins = useMemo<Pin[]>(() => {
+    const out: Pin[] = [];
+    for (const o of shown ?? []) {
+      const at = pinFor(o.properties.id, o.properties.town);
+      if (!at) continue;
+      const off = discount(o.price, o.properties.normal_price);
+      out.push({
+        id: o.properties.id,
+        lat: at[0],
+        lng: at[1],
+        label: rupees(o.price),
+        href: `/book/${o.id}`,
+        name: o.properties.name,
+        sub: `Tonight${off > 0 ? ` · ${off}% off` : ""} · ${o.rooms_left} left`,
+        photo: o.properties.photos?.[0] ?? null,
+      });
+    }
+    return out;
+  }, [shown]);
 
   const postedIds = new Set((offers ?? []).map((o) => o.properties.id));
   const notTonight = others.filter((p) => !postedIds.has(p.id));
@@ -232,12 +255,15 @@ export default function TonightPage() {
           </div>
         )}
 
+        <MapLayout pins={pins}>
+          {(hover) => (
+            <>
         {/* Results */}
         {shown !== null && shown.length > 0 && (
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
+          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-10">
             {shown.map((o) => (
+              <div key={o.id} onMouseEnter={() => hover(o.properties.id)} onMouseLeave={() => hover(null)}>
               <ListingCard
-                key={o.id}
                 data={{
                   offerId: o.id,
                   propertyId: o.properties.id,
@@ -253,6 +279,7 @@ export default function TonightPage() {
                   rating: ratings.get(o.properties.id) ?? null,
                 }}
               />
+              </div>
             ))}
           </div>
         )}
@@ -262,7 +289,7 @@ export default function TonightPage() {
           <section className="mt-16 border-t border-line pt-10">
             <h2 className="text-2xl font-semibold tracking-tight">More places in {townName}</h2>
             <p className="mt-1 text-sm text-muted">Not posted for tonight yet. Save them with ♡ to catch their next deal.</p>
-            <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
+            <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-10">
               {notTonight.map((p) => (
                 <ListingCard
                   key={p.id}
@@ -281,6 +308,10 @@ export default function TonightPage() {
             </div>
           </section>
         )}
+
+            </>
+          )}
+        </MapLayout>
 
         <p className="mt-12 text-center text-sm">
           <Link href="/" className="font-semibold underline">
