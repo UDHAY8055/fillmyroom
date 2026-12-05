@@ -55,7 +55,7 @@ export default function SavedPage() {
             name: p.name,
             propertyType: p.property_type,
             town: p.town,
-            photo: p.photos?.[0] ?? null,
+            photos: p.photos,
             normalPrice: p.normal_price,
             price: o?.price ?? null,
             roomsLeft: o?.rooms_left ?? null,

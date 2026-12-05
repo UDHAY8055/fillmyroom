@@ -55,7 +55,9 @@ export default function RootLayout({
   return (
     <html lang="en" className={dmSans.variable}>
       <body className="font-sans antialiased bg-white text-ink min-h-screen flex flex-col">
-        <Header />
+        <Suspense fallback={<div className="h-[72px] sm:h-[88px] border-b border-line" />}>
+          <Header />
+        </Suspense>
         <div className="flex-1 flex flex-col">{children}</div>
         <Footer />
         <Suspense fallback={null}>

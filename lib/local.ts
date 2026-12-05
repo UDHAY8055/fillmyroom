@@ -61,3 +61,14 @@ export function removeTrip(bookingId: string) {
     getTrips().filter((t) => t.id !== bookingId)
   );
 }
+
+// ---------- Recently viewed places (property ids) ----------
+const VIEWED_KEY = "fmr_viewed";
+
+export function getViewed(): string[] {
+  return read<string[]>(VIEWED_KEY, []);
+}
+
+export function addViewed(propertyId: string) {
+  write(VIEWED_KEY, [propertyId, ...getViewed().filter((id) => id !== propertyId)].slice(0, 20));
+}

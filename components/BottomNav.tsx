@@ -17,6 +17,8 @@ const ITEMS = [
 // Airbnb-style tab bar on phones
 export default function BottomNav() {
   const path = usePathname();
+  // Listing pages have their own bottom "Request to book" bar
+  if (path?.startsWith("/book/")) return null;
   return (
     <nav className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-line">
       <div className="grid grid-cols-4">

@@ -91,3 +91,38 @@ export const STATE_COLORS: Record<string, [string, string]> = {
   "Uttar Pradesh": ["#D9B39A", "#8C4A2B"],
   Rajasthan: ["#E2B07A", "#B0602E"],
 };
+// Short "why go" lines for suggestions, like Airbnb's destination hints
+export const TAGLINES: Record<string, string> = {
+  Manali: "Snow, cafés and late Volvo arrivals",
+  "Old Manali": "Backpacker lanes and riverside cafés",
+  Kasol: "Riverside stays in Parvati Valley",
+  Shimla: "Classic hill station",
+  Dharamshala: "Mountains and monasteries",
+  "McLeod Ganj": "Little Lhasa, great views",
+  "Bir Billing": "Paragliding capital",
+  Kasauli: "Quiet pine-forest getaway",
+  Rishikesh: "Ganga, yoga and rafting",
+  Haridwar: "Ganga aarti town",
+  Mussoorie: "Queen of the hills",
+  Nainital: "Lakeside hill town",
+  Auli: "Ski slopes and Himalayan views",
+  Srinagar: "Houseboats on Dal Lake",
+  Gulmarg: "Meadows and gondola rides",
+  Leh: "High-altitude adventure",
+  Amritsar: "Golden Temple city",
+  Chandigarh: "A planned city of gardens",
+  Jaipur: "The Pink City",
+  Udaipur: "City of lakes",
+  Jaisalmer: "Golden fort and desert camps",
+  Pushkar: "Holy lake and camel fair",
+  Agra: "Home of the Taj Mahal",
+  Varanasi: "Ghats and evening aarti",
+  Delhi: "The capital, late flights welcome",
+  "New Delhi": "The capital, late flights welcome",
+  Katra: "Base for Vaishno Devi",
+  Dalhousie: "Colonial charm in the pines",
+  Jibhi: "Wooden homestays by the stream",
+  "Tirthan Valley": "Trout streams and forests",
+};
+
+export const tagline = (p: Place) => TAGLINES[p.name] ?? p.state;

@@ -30,7 +30,7 @@ const COLUMNS = [
 export default function Footer() {
   return (
     <footer className="bg-[#FAFAF8] border-t border-line mt-16">
-      <div className="max-w-7xl mx-auto px-5 py-10 grid gap-8 sm:grid-cols-3">
+      <div className="max-w-7xl mx-auto px-5 py-12 grid gap-8 sm:grid-cols-3">
         {COLUMNS.map((c) => (
           <div key={c.title}>
             <h3 className="text-sm font-semibold">{c.title}</h3>
@@ -47,9 +47,18 @@ export default function Footer() {
         ))}
       </div>
       <div className="border-t border-line">
-        <div className="max-w-7xl mx-auto px-5 py-5 pb-24 sm:pb-5 flex flex-col sm:flex-row gap-2 justify-between text-sm text-muted">
-          <p>© 2026 FillMyRoom · Made in India 🇮🇳</p>
-          <p>Tonight&apos;s empty rooms, at up to half price.</p>
+        <div className="max-w-7xl mx-auto px-5 py-6 pb-24 sm:pb-6 flex flex-col sm:flex-row gap-3 justify-between text-sm">
+          <p>
+            © 2026 FillMyRoom ·{" "}
+            <Link href="/privacy" className="hover:underline">Privacy</Link> ·{" "}
+            <Link href="/terms" className="hover:underline">Terms</Link> ·{" "}
+            <Link href="/about" className="hover:underline">About</Link>
+          </p>
+          <p className="flex items-center gap-5 font-semibold">
+            <span>🌐 English (IN)</span>
+            <span>₹ INR</span>
+            <span className="font-normal text-muted">Made in India 🇮🇳</span>
+          </p>
         </div>
       </div>
     </footer>

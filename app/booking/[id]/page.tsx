@@ -20,6 +20,8 @@ type Booking = {
   address: string;
   owner_phone: string | null;
   reviewed: boolean;
+  guests?: number;
+  photo?: string | null;
 };
 
 const STATUS = {
@@ -55,6 +57,7 @@ export default function BookingStatusPage() {
   const { id } = useParams<{ id: string }>();
   const [b, setB] = useState<Booking | null | undefined>(undefined);
   const [copied, setCopied] = useState(false);
+  const [isNew, setIsNew] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState("");
@@ -66,6 +69,10 @@ export default function BookingStatusPage() {
     if (found) addTrip(id); // remember it in Trips on this device
     setB(found);
   }, [id]);
+
+  useEffect(() => {
+    setIsNew(new URLSearchParams(window.location.search).get("new") === "1");
+  }, []);
 
   // Load now, then check again every 20 seconds
   useEffect(() => {
@@ -133,6 +140,14 @@ export default function BookingStatusPage() {
 
   return (
     <main className="max-w-md mx-auto px-5 py-10 w-full">
+      {isNew && b.status === "pending" && (
+        <div className="mb-5 text-center">
+          <p className="text-4xl">🎉</p>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight">Request sent!</h1>
+          <p className="text-muted">Keep this page open. It turns green as soon as the owner accepts.</p>
+        </div>
+      )}
+
       {/* Status */}
       <div className={`rounded-3xl border p-6 ${s.cls}`}>
         <div className="text-4xl">{s.icon}</div>
@@ -171,6 +186,10 @@ export default function BookingStatusPage() {
 
       {/* Details */}
       <div className="mt-5 rounded-3xl border border-line shadow-[0_6px_20px_rgba(0,0,0,0.06)] p-6">
+        {b.photo && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={b.photo} alt="" className="mb-4 w-full aspect-[16/9] rounded-2xl object-cover" />
+        )}
         <Link href={`/stay/${b.property_id}`} className="text-lg font-semibold hover:underline">
           {b.property_name}
         </Link>
@@ -186,6 +205,12 @@ export default function BookingStatusPage() {
             <span className="text-muted">Stay</span>
             <span className="font-semibold">Night of {stay.checkIn}</span>
           </div>
+          {b.guests ? (
+            <div className="flex justify-between">
+              <span className="text-muted">Guests</span>
+              <span className="font-semibold">{b.guests}</span>
+            </div>
+          ) : null}
           <div className="flex justify-between">
             <span className="text-muted">Arriving around</span>
             <span className="font-semibold">{b.arrival_time}</span>

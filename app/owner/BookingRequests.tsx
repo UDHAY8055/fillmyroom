@@ -8,6 +8,7 @@ type Booking = {
   guest_name: string;
   guest_phone: string;
   arrival_time: string;
+  guests?: number;
   status: "pending" | "confirmed" | "rejected" | "cancelled";
   created_at: string;
 };
@@ -39,7 +40,7 @@ export default function BookingRequests({
   const load = useCallback(async () => {
     const { data } = await supabase
       .from("bookings")
-      .select("id, guest_name, guest_phone, arrival_time, status, created_at")
+      .select("id, guest_name, guest_phone, arrival_time, guests, status, created_at")
       .eq("offer_id", offerId)
       .order("created_at");
     setBookings((data as Booking[]) ?? []);
@@ -125,7 +126,9 @@ export default function BookingRequests({
                   </div>
                   <div className="min-w-0">
                     <h3 className="font-semibold truncate">{b.guest_name}</h3>
-                    <p className="text-sm text-muted">Arriving around {b.arrival_time}</p>
+                    <p className="text-sm text-muted">
+                      {b.guests ? `${b.guests} guest${b.guests > 1 ? "s" : ""} · ` : ""}arriving around {b.arrival_time}
+                    </p>
                   </div>
                 </div>
                 <span className={`shrink-0 text-xs font-semibold rounded-full px-3 py-1 ${s.cls}`}>{s.label}</span>
