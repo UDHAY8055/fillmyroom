@@ -25,6 +25,8 @@ type Prop = {
   max_guests: number;
   photos: string[];
   amenities: string[];
+  lat?: number | null;
+  lng?: number | null;
 };
 
 const TYPES = [
@@ -80,7 +82,7 @@ export default function StaysPage() {
         }
         const { data: rows } = await supabase
           .from("properties")
-          .select("id, name, property_type, town, normal_price, max_guests, photos, amenities")
+          .select("id, name, property_type, town, normal_price, max_guests, photos, amenities, lat, lng")
           .in("id", ids);
         const list = (rows ?? []) as Prop[];
         setProps(list);
@@ -104,7 +106,7 @@ export default function StaysPage() {
   const pins = useMemo<Pin[]>(() => {
     const out: Pin[] = [];
     for (const p of shown ?? []) {
-      const at = pinFor(p.id, p.town);
+      const at = pinFor(p.id, p.town, p.lat, p.lng);
       if (!at) continue;
       out.push({
         id: p.id,

@@ -23,6 +23,8 @@ type Prop = {
   max_guests: number;
   photos: string[];
   amenities: string[];
+  lat?: number | null;
+  lng?: number | null;
 };
 
 type Offer = {
@@ -77,7 +79,7 @@ export default function TonightPage() {
   useEffect(() => {
     const n = nightDate();
     setNight(n);
-    const fields = "id, name, property_type, town, normal_price, max_guests, photos, amenities";
+    const fields = "id, name, property_type, town, normal_price, max_guests, photos, amenities, lat, lng";
     Promise.all([
       supabase
         .from("tonight_offers")
@@ -120,7 +122,7 @@ export default function TonightPage() {
   const pins = useMemo<Pin[]>(() => {
     const out: Pin[] = [];
     for (const o of shown ?? []) {
-      const at = pinFor(o.properties.id, o.properties.town);
+      const at = pinFor(o.properties.id, o.properties.town, o.properties.lat, o.properties.lng);
       if (!at) continue;
       const off = discount(o.price, o.properties.normal_price);
       out.push({

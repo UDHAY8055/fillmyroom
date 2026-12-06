@@ -11,6 +11,8 @@ import FutureRequests from "./FutureRequests";
 import BlockDates from "./BlockDates";
 import Link from "next/link";
 import PlaceSwitcher, { type PlaceSummary } from "./PlaceSwitcher";
+import RequestsInbox from "./RequestsInbox";
+import LocationPicker from "./LocationPicker";
 
 const PICK_KEY = "fmr_owner_place";
 
@@ -33,6 +35,8 @@ type Property = {
   photos: string[];
   description?: string;
   amenities?: string[];
+  lat?: number | null;
+  lng?: number | null;
 };
 
 const inputClass =
@@ -177,6 +181,8 @@ export default function OwnerPage() {
           Log out
         </button>
       </div>
+
+      {places.length > 0 && userId && <RequestsInbox key={calKey} ownerId={userId} onOpen={openPlace} />}
 
       {places.length > 0 && (
         <PlaceSwitcher
@@ -360,6 +366,14 @@ export default function OwnerPage() {
                 <BlockDates propertyId={property.id} refreshKey={calKey} />
               </>
             )}
+
+            <LocationPicker
+              propertyId={property.id}
+              town={property.town}
+              lat={property.lat}
+              lng={property.lng}
+              onSaved={(lat, lng) => updateProperty({ ...property, lat, lng })}
+            />
 
             <PhotoManager
               propertyId={property.id}

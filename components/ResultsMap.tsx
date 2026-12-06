@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { addTiles, loadLeaflet, type Leaflet } from "@/lib/leaflet";
 
 export type Pin = {
   id: string;
@@ -13,33 +14,6 @@ export type Pin = {
   sub: string;
   photo?: string | null;
 };
-
-// Leaflet is loaded from a CDN in the browser (no npm package needed)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Leaflet = any;
-let loading: Promise<Leaflet> | null = null;
-function loadLeaflet(): Promise<Leaflet> {
-  const w = window as unknown as { L?: Leaflet };
-  if (w.L) return Promise.resolve(w.L);
-  if (!loading) {
-    loading = new Promise((resolve, reject) => {
-      const css = document.createElement("link");
-      css.rel = "stylesheet";
-      css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-      document.head.appendChild(css);
-      const s = document.createElement("script");
-      s.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-      s.async = true;
-      s.onload = () => resolve(w.L);
-      s.onerror = () => {
-        loading = null;
-        reject(new Error("map failed to load"));
-      };
-      document.head.appendChild(s);
-    });
-  }
-  return loading;
-}
 
 // Airbnb-style map: price pins, hover highlight, tap a pin for a mini card
 export default function ResultsMap({ pins, active }: { pins: Pin[]; active: string | null }) {
@@ -60,11 +34,7 @@ export default function ResultsMap({ pins, active }: { pins: Pin[]; active: stri
         if (cancelled || !box.current || map.current) return;
         const m = L.map(box.current, { zoomControl: false, scrollWheelZoom: true }).setView([30.9, 76.9], 12);
         L.control.zoom({ position: "topright" }).addTo(m);
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
-          subdomains: "abcd",
-          maxZoom: 19,
-        }).addTo(m);
+        addTiles(L, m);
         layer.current = L.layerGroup().addTo(m);
         m.on("click", () => setSelected(null));
         map.current = m;

@@ -64,6 +64,10 @@ const SECTIONS = [
         a: "Every new place is reviewed before it can post rooms. If anything doesn't match the listing, tell us and we'll look into it.",
       },
       {
+        q: "Who can write reviews?",
+        a: "Only guests with a confirmed booking. Tonight guests can review from their booking page, and planned-stay guests once their stay has started. Each booking gets one review, so ratings come from real stays.",
+      },
+      {
         q: "Tips for arriving late",
         a: "Share your booking page with a friend or family member, keep your phone charged, and call the owner when you're about 30 minutes away.",
       },

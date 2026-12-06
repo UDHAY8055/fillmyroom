@@ -15,9 +15,10 @@ export function km(a: [number, number], b: [number, number]): number {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-// Map pin for a listing. Listings don't store exact coordinates yet, so each one gets a
-// steady spot within ~2 km of its town centre (same id → same spot every time).
-export function pinFor(id: string, town: string): [number, number] | null {
+// Map pin for a listing: the owner's exact spot when set, otherwise a steady spot
+// within ~2 km of the town centre (same id → same spot every time).
+export function pinFor(id: string, town: string, lat?: number | null, lng?: number | null): [number, number] | null {
+  if (typeof lat === "number" && typeof lng === "number") return [lat, lng]; // owner set the exact spot
   const c = COORDS[town];
   if (!c) return null;
   let h = 0;

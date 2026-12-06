@@ -23,6 +23,8 @@ type Res = {
   address: string;
   owner_phone: string | null;
   photo: string | null;
+  started: boolean;
+  reviewed: boolean;
 };
 
 const STATUS = {
@@ -39,6 +41,9 @@ export default function ReservationPage() {
   const [isNew, setIsNew] = useState(false);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState("");
+  const [reviewMsg, setReviewMsg] = useState("");
 
   const load = useCallback(async () => {
     const { data } = await supabase.rpc("get_reservation", { p_id: id });
@@ -60,6 +65,24 @@ export default function ReservationPage() {
     await supabase.rpc("cancel_reservation", { p_id: id });
     setBusy(false);
     load();
+  }
+
+  async function sendReview(e: React.FormEvent) {
+    e.preventDefault();
+    if (stars < 1) {
+      setReviewMsg("Tap the stars to rate your stay.");
+      return;
+    }
+    const { data, error } = await supabase.rpc("add_stay_review", {
+      p_reservation: id,
+      p_rating: stars,
+      p_comment: comment,
+    });
+    if (error || data !== "ok") setReviewMsg("Could not send your review. Please try again.");
+    else {
+      setReviewMsg("");
+      load();
+    }
   }
 
   if (r === undefined) {
@@ -134,7 +157,41 @@ export default function ReservationPage() {
         </div>
       </div>
 
-      {(r.status === "pending" || r.status === "confirmed") && (
+      {/* Review (once a confirmed stay has started) */}
+      {r.status === "confirmed" && r.started && !r.reviewed && (
+        <form onSubmit={sendReview} className="mt-5 rounded-3xl border border-line p-6">
+          <h2 className="text-lg font-semibold">How was your stay?</h2>
+          <p className="text-sm text-muted">Your review helps other travellers choose.</p>
+          <div className="mt-3 flex gap-1" role="radiogroup" aria-label="Rating">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                type="button"
+                key={n}
+                onClick={() => setStars(n)}
+                aria-label={`${n} star${n > 1 ? "s" : ""}`}
+                className={`text-3xl leading-none ${n <= stars ? "text-clay" : "text-gray-300"}`}
+              >
+                ★
+              </button>
+            ))}
+          </div>
+          <textarea
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            rows={3}
+            maxLength={1000}
+            placeholder="Was it clean? Was the host helpful? How was the view?"
+            className="mt-3 w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-ink"
+          />
+          {reviewMsg && <p className="mt-2 text-sm text-red-600">{reviewMsg}</p>}
+          <button className="mt-3 w-full bg-clay hover:bg-clay-dark text-white font-semibold rounded-xl py-3 transition">
+            Post review
+          </button>
+        </form>
+      )}
+      {r.reviewed && <p className="mt-5 text-center text-sm text-muted">⭐ Thanks for reviewing your stay!</p>}
+
+      {(r.status === "pending" || (r.status === "confirmed" && !r.started)) && (
         <button onClick={cancel} disabled={busy} className="mt-5 w-full rounded-xl border border-gray-300 py-3 text-sm font-semibold hover:bg-gray-50 disabled:opacity-50">
           {busy ? "Cancelling…" : "Cancel stay"}
         </button>

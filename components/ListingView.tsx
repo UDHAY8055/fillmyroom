@@ -30,7 +30,10 @@ export default function ListingView({
   const state = findPlace(slugify(p.town))?.state;
   const whole = isWholePlace(p.property_type);
   const fav = isGuestFavourite(rating);
-  const mapQuery = encodeURIComponent(`${p.address}, ${p.town}${state ? `, ${state}` : ""}, India`);
+  const mapQuery =
+    typeof p.lat === "number" && typeof p.lng === "number"
+      ? `${p.lat},${p.lng}`
+      : encodeURIComponent(`${p.address}, ${p.town}${state ? `, ${state}` : ""}, India`);
 
   useEffect(() => {
     addViewed(p.id);
