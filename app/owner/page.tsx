@@ -10,6 +10,9 @@ import EditProperty from "./EditProperty";
 import FutureRequests from "./FutureRequests";
 import BlockDates from "./BlockDates";
 import Link from "next/link";
+import PlaceSwitcher, { type PlaceSummary } from "./PlaceSwitcher";
+
+const PICK_KEY = "fmr_owner_place";
 
 const TYPES = [
   { value: "room", label: "Room", emoji: "🛏️", from: "#D9B39A", to: "#A65A35" },
@@ -40,6 +43,8 @@ export default function OwnerPage() {
   const [email, setEmail] = useState("");
   const [userId, setUserId] = useState("");
   const [property, setProperty] = useState<Property | null | undefined>(undefined);
+  const [places, setPlaces] = useState<PlaceSummary[]>([]);
+  const [adding, setAdding] = useState(false); // showing the "list another place" form
 
   const [name, setName] = useState("");
   const [type, setType] = useState("room");
@@ -62,13 +67,47 @@ export default function OwnerPage() {
       setUserId(data.user.id);
       const { data: rows } = await supabase
         .from("properties")
-        .select("*")
+        .select("id, name, town, property_type, approved, photos")
         .eq("owner_id", data.user.id)
-        .order("created_at", { ascending: true })
-        .limit(1);
-      setProperty((rows?.[0] as Property) ?? null);
+        .order("created_at", { ascending: true });
+      const list = (rows as PlaceSummary[]) ?? [];
+      setPlaces(list);
+      if (list.length === 0) {
+        setProperty(null);
+        return;
+      }
+      let saved: string | null = null;
+      try {
+        saved = localStorage.getItem(PICK_KEY);
+      } catch {}
+      const pick = list.find((p) => p.id === saved) ?? list[0];
+      await openPlace(pick.id);
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
+
+  // Load everything for one place and remember the choice
+  async function openPlace(id: string) {
+    setAdding(false);
+    setProperty(undefined);
+    setCalKey((k) => k + 1);
+    try {
+      localStorage.setItem(PICK_KEY, id);
+    } catch {}
+    const { data } = await supabase.from("properties").select("*").eq("id", id).single();
+    setProperty((data as Property) ?? null);
+    window.scrollTo({ top: 0 });
+  }
+
+  // Keep the switcher list in step after edits (name, town, photos)
+  function updateProperty(p: Property) {
+    setProperty(p);
+    setPlaces((list) =>
+      list.map((x) =>
+        x.id === p.id ? { ...x, name: p.name, town: p.town, property_type: p.property_type, photos: p.photos } : x
+      )
+    );
+  }
 
   async function addProperty(e: React.FormEvent) {
     e.preventDefault();
@@ -102,7 +141,21 @@ export default function OwnerPage() {
       .insert({ property_id: data.id, phone });
     setSaving(false);
     if (phoneError) setError(phoneError.message);
-    else setProperty(data as Property);
+    else {
+      const p = data as Property;
+      setPlaces((list) => [
+        ...list,
+        { id: p.id, name: p.name, town: p.town, property_type: p.property_type, approved: p.approved, photos: p.photos },
+      ]);
+      setName("");
+      setAddress("");
+      setPrice("");
+      setAdding(false);
+      setProperty(p);
+      try {
+        localStorage.setItem(PICK_KEY, p.id);
+      } catch {}
+    }
   }
 
   async function logOut() {
@@ -125,17 +178,42 @@ export default function OwnerPage() {
         </button>
       </div>
 
+      {places.length > 0 && (
+        <PlaceSwitcher
+          places={places}
+          selectedId={adding ? null : property?.id ?? null}
+          onSelect={openPlace}
+          onAddNew={() => {
+            setError("");
+            setAdding(true);
+          }}
+        />
+      )}
+
       {/* Loading */}
-      {property === undefined && (
+      {property === undefined && !adding && (
         <div className="mt-8 h-40 rounded-3xl bg-gray-100 animate-pulse" />
       )}
 
       {/* Add property form */}
-      {property === null && (
+      {(property === null || adding) && (
         <form onSubmit={addProperty} className="mt-8 space-y-6">
-          <div>
-            <h2 className="text-xl font-semibold">Tell us about your place</h2>
-            <p className="text-sm text-muted">You only do this once.</p>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-semibold">{adding ? "List another place" : "Tell us about your place"}</h2>
+              <p className="text-sm text-muted">
+                {adding ? "It goes live after a quick check, like your first one." : "You only do this once."}
+              </p>
+            </div>
+            {adding && (
+              <button
+                type="button"
+                onClick={() => setAdding(false)}
+                className="shrink-0 text-sm font-semibold underline rounded-lg px-2 py-1 hover:bg-gray-100"
+              >
+                Cancel
+              </button>
+            )}
           </div>
 
           <div>
@@ -208,7 +286,7 @@ export default function OwnerPage() {
       )}
 
       {/* Property card */}
-      {property && (() => {
+      {property && !adding && (() => {
         const t = TYPES.find((x) => x.value === property.property_type) ?? TYPES[0];
         return (
           <div className="mt-8 space-y-6">
@@ -239,7 +317,7 @@ export default function OwnerPage() {
                 <div className="mt-2 -ml-2 flex flex-wrap items-center gap-1">
                   <EditProperty
                     property={property}
-                    onSaved={(changes) => setProperty({ ...property, ...changes })}
+                    onSaved={(changes) => updateProperty({ ...property, ...changes })}
                   />
                   {property.approved && (
                     <Link
@@ -287,7 +365,7 @@ export default function OwnerPage() {
               propertyId={property.id}
               ownerId={userId}
               photos={property.photos ?? []}
-              onChange={(photos) => setProperty({ ...property, photos })}
+              onChange={(photos) => updateProperty({ ...property, photos })}
             />
           </div>
         );
