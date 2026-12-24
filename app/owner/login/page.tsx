@@ -22,6 +22,20 @@ export default function OwnerLogin() {
     if (new URLSearchParams(window.location.search).get("mode") === "signup") setMode("signup");
   }, []);
 
+  // Emails a link to choose a new password
+  async function forgotPassword() {
+    setError("");
+    setMessage("");
+    if (!/^\S+@\S+\.\S+$/.test(email)) return setError("Type your email above first, then tap Forgot password.");
+    setBusy(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/owner/reset`,
+    });
+    setBusy(false);
+    if (error) return setError(error.message);
+    setMessage("If that email has an account, a reset link is on its way. Check your inbox (and spam).");
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -111,6 +125,14 @@ export default function OwnerLogin() {
               </span>
             </label>
           </div>
+
+          {mode === "login" && (
+            <div className="mt-2 text-right">
+              <button type="button" onClick={forgotPassword} disabled={busy} className="text-sm font-semibold underline disabled:opacity-50">
+                Forgot password?
+              </button>
+            </div>
+          )}
 
           {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
           {message && <p className="mt-3 text-sm text-green-700">{message}</p>}

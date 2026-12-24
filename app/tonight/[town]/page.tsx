@@ -13,6 +13,7 @@ import { openSearch } from "@/lib/search";
 import { pinFor } from "@/lib/geo";
 import MapLayout from "@/components/MapLayout";
 import DealAlert from "@/components/DealAlert";
+import { tonightStatuses, type TonightStatus } from "@/lib/tonightStatus";
 import type { Pin } from "@/components/ResultsMap";
 
 type Prop = {
@@ -68,6 +69,7 @@ export default function TonightPage() {
 
   const [night, setNight] = useState("");
   const [offers, setOffers] = useState<Offer[] | null>(null);
+  const [statuses, setStatuses] = useState<Map<string, TonightStatus>>(new Map());
   const [others, setOthers] = useState<Prop[]>([]);
   const [ratings, setRatings] = useState<Map<string, Rating>>(new Map());
   // Category from the header (?type=villa); "all" otherwise
@@ -75,6 +77,15 @@ export default function TonightPage() {
     const t = params.get("type") ?? "";
     return ["room", "homestay", "farmhouse", "villa"].includes(t) ? t : "all";
   });
+  // Keep ?type= in the address in step with the filter, so a refresh shows the same results
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if ((q.get("type") ?? "all") === type) return;
+    if (type === "all") q.delete("type");
+    else q.set("type", type);
+    const qs = q.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+  }, [type]);
   const [maxPrice, setMaxPrice] = useState(0); // 0 = any
   const [amen, setAmen] = useState<string[]>(wantsPets ? ["pets"] : []);
   const [favOnly, setFavOnly] = useState(false);
@@ -94,13 +105,15 @@ export default function TonightPage() {
         .gte("properties.max_guests", guests)
         .gt("rooms_left", 0)
         .order("price"),
-      supabase.from("properties").select(fields).eq("town", townName).eq("approved", true).limit(40),
+      supabase.from("properties").select(fields).eq("town", townName).eq("approved", true).gte("max_guests", guests).limit(40),
     ]).then(async ([o, p]) => {
       // Hide deals whose latest check-in time has already passed tonight
       const offerList = ((o.data ?? []) as unknown as Offer[]).filter((x) => !checkinPassed(x.latest_checkin, n));
       const propList = (p.data ?? []) as Prop[];
       setOffers(offerList);
       setOthers(propList);
+      const live = new Set(offerList.map((x) => x.properties.id));
+      setStatuses(await tonightStatuses(propList.filter((x) => !live.has(x.id)).map((x) => x.id), n));
       setRatings(await fetchRatings(propList.map((x) => x.id)));
     });
   }, [townName, guests]);
@@ -146,7 +159,13 @@ export default function TonightPage() {
   }, [shown]);
 
   const postedIds = new Set((offers ?? []).map((o) => o.properties.id));
-  const notTonight = others.filter((p) => !postedIds.has(p.id));
+  // Same category / guests / amenities as the search (price only applies to tonight's deals)
+  const notTonight = others.filter(
+    (p) =>
+      !postedIds.has(p.id) &&
+      (type === "all" || p.property_type === type) &&
+      amen.every((a) => (p.amenities ?? []).includes(a))
+  );
   const stay = night ? stayDates(night) : null;
   const filterCount = (type !== "all" ? 1 : 0) + (maxPrice ? 1 : 0) + amen.length + (favOnly ? 1 : 0);
   const priceCap = Math.max(1000, ...(offers ?? []).map((o) => o.price));
@@ -300,7 +319,7 @@ export default function TonightPage() {
         {notTonight.length > 0 && (
           <section className="mt-16 border-t border-line pt-10">
             <h2 className="text-2xl font-semibold tracking-tight">More places in {townName}</h2>
-            <p className="mt-1 text-sm text-muted">Not posted for tonight yet. Save them with ♡ to catch their next deal.</p>
+            <p className="mt-1 text-sm text-muted">Not bookable tonight (not posted, sold out or check-in closed). Save them with ♡ to catch their next deal.</p>
             <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-10">
               {notTonight.map((p) => (
                 <ListingCard
@@ -315,6 +334,7 @@ export default function TonightPage() {
                     maxGuests: p.max_guests,
                     rating: ratings.get(p.id) ?? null,
                     guests,
+                    tonightStatus: statuses.get(p.id) ?? null,
                   }}
                 />
               ))}

@@ -14,6 +14,15 @@ type Rule = {
 
 const HOURS = [14, 15, 16, 17, 18, 19, 20, 21, 22];
 const CHECKIN_TIMES = ["10:00 PM", "11:00 PM", "11:59 PM", "1:00 AM", "2:00 AM", "3:00 AM", "4:00 AM"];
+// Check-in time on a 0–30 hour scale (1:00 AM → 25) so it can be compared with the posting hour
+function checkinHour(t: string) {
+  const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!m) return 24;
+  let h = (Number(m[1]) % 12) + Number(m[2]) / 60;
+  if (m[3].toUpperCase() === "PM") h += 12;
+  return h < 6 ? h + 24 : h;
+}
+const DEFAULT_RULE = { enabled: true, post_hour: 19, discount_pct: 40, rooms: 1, latest_checkin: "11:59 PM" };
 const hourLabel = (h: number) => `${h > 12 ? h - 12 : h}:00 ${h >= 12 ? "PM" : "AM"}`;
 const selectClass = "w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-ink bg-white";
 
@@ -28,7 +37,7 @@ export default function Autopilot({
   wholePlace: boolean;
 }) {
   const [rule, setRule] = useState<Rule | null | undefined>(undefined);
-  const [draft, setDraft] = useState<Rule>({ enabled: true, post_hour: 19, discount_pct: 40, rooms: 1, latest_checkin: "11:59 PM" });
+  const [draft, setDraft] = useState<Rule>(DEFAULT_RULE);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
@@ -59,6 +68,9 @@ export default function Autopilot({
 
   if (rule === undefined) return null;
   const price = Math.max(100, Math.round((normalPrice * (100 - draft.discount_pct)) / 100));
+  // At least 1 hour between posting and the last check-in, or nobody could book in time
+  const windowHours = checkinHour(draft.latest_checkin) - draft.post_hour;
+  const timeError = windowHours < 1 ? "Please pick a check-in deadline at least 1 hour after your posting time." : "";
   const on = rule?.enabled;
 
   return (
@@ -119,7 +131,7 @@ export default function Autopilot({
                 onChange={(e) => setDraft({ ...draft, discount_pct: Number(e.target.value) })}
                 className={`mt-1 ${selectClass}`}
               >
-                {[20, 30, 40, 50, 60].map((p) => (
+                {[20, 30, 40, 50].map((p) => (
                   <option key={p} value={p}>
                     {p}% off
                   </option>
@@ -155,16 +167,24 @@ export default function Autopilot({
           <p className="text-sm">
             Tonight&apos;s price will be <b>{rupees(price)}</b> <span className="text-muted">(usually {rupees(normalPrice)})</span>
           </p>
+          {timeError && <p className="text-sm text-red-600">{timeError}</p>}
           {msg && <p className="text-sm text-red-600">{msg}</p>}
           <div className="flex gap-3">
             <button
-              disabled={saving}
+              disabled={saving || !!timeError}
               onClick={() => save({ ...draft, enabled: true })}
               className="flex-1 bg-clay hover:bg-clay-dark disabled:opacity-60 text-white font-semibold rounded-xl py-3 transition"
             >
               {saving ? "Saving…" : "Save & turn on"}
             </button>
-            <button onClick={() => setEditing(false)} className="rounded-xl border border-gray-300 px-5 font-semibold">
+            <button
+              onClick={() => {
+                setDraft(rule ?? DEFAULT_RULE); // throw away unsaved changes
+                setMsg("");
+                setEditing(false);
+              }}
+              className="rounded-xl border border-gray-300 px-5 font-semibold"
+            >
               Cancel
             </button>
           </div>

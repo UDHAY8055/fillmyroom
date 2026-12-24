@@ -133,8 +133,8 @@ export default function ListingView({
             <div className="flex gap-5">
               <span className="text-2xl w-7 text-center">🧳</span>
               <div>
-                <h3 className="font-semibold">Free to cancel</h3>
-                <p className="text-sm text-muted">Plans changed? Cancel from your booking page so the owner can re-let the room.</p>
+                <h3 className="font-semibold">Free cancellation before the host confirms</h3>
+                <p className="text-sm text-muted">After the host confirms, the room price is refunded and the ₹49 booking fee is kept.</p>
               </div>
             </div>
           </div>

@@ -22,6 +22,8 @@ export type ListingCardData = {
   rating?: Rating | null;
   // Guests chosen in the search, carried to the booking page
   guests?: number;
+  // Not bookable tonight because the deal is full or check-in has closed (else: not posted)
+  tonightStatus?: "sold_out" | "closed" | null;
   // Future dates search: show the total for these nights
   stay?: { checkin: string; checkout: string; nights: number; guests?: number } | null;
 };
@@ -99,7 +101,11 @@ export default function ListingCard({ data, className = "" }: { data: ListingCar
           </span>
         ) : !available && !stay ? (
           <span className="absolute top-3 left-3 bg-white/90 text-muted text-[13px] font-semibold rounded-full px-3 py-1.5 shadow">
-            Not posted tonight
+            {data.tonightStatus === "sold_out"
+              ? "Sold out tonight"
+              : data.tonightStatus === "closed"
+                ? "Check-in closed tonight"
+                : "Not posted tonight"}
           </span>
         ) : null}
         <HeartButton propertyId={data.propertyId} className="absolute top-3 right-3" />

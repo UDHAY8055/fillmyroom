@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { nightDate } from "@/lib/night";
 import { SAVED_EVENT, getSaved } from "@/lib/local";
+import { tonightStatuses } from "@/lib/tonightStatus";
+import { checkinPassed, nightDate } from "@/lib/night";
 import ListingCard, { type ListingCardData } from "@/components/ListingCard";
 import { fetchRatings } from "@/lib/ratings";
 
@@ -30,7 +31,8 @@ export default function SavedPage() {
         setCards([]);
         return;
       }
-      const [{ data: props }, { data: offers }, ratings] = await Promise.all([
+      const night = nightDate();
+      const [{ data: props }, { data: offers }, ratings, statuses] = await Promise.all([
         supabase
           .from("properties")
           .select("id, name, property_type, town, normal_price, max_guests, photos")
@@ -40,12 +42,15 @@ export default function SavedPage() {
           .from("tonight_offers")
           .select("id, property_id, price, rooms_left, latest_checkin")
           .in("property_id", ids)
-          .eq("offer_date", nightDate())
+          .eq("offer_date", night)
           .gt("rooms_left", 0),
         fetchRatings(ids),
+        tonightStatuses(ids, night),
       ]);
       const offerBy = new Map<string, Offer>();
-      ((offers ?? []) as Offer[]).forEach((o) => offerBy.set(o.property_id, o));
+      ((offers ?? []) as Offer[]).forEach((o) => {
+        if (!checkinPassed(o.latest_checkin, night)) offerBy.set(o.property_id, o);
+      });
       const list = ((props ?? []) as Property[])
         .map((p): ListingCardData => {
           const o = offerBy.get(p.id);
@@ -62,6 +67,7 @@ export default function SavedPage() {
             maxGuests: p.max_guests,
             latestCheckin: o?.latest_checkin ?? null,
             rating: ratings.get(p.id) ?? null,
+            tonightStatus: o ? null : (statuses.get(p.id) ?? null),
           };
         })
         // Available tonight first, then in the order they were saved

@@ -99,7 +99,7 @@ export default function TonightOffer({
         <div>
           <span className="text-sm font-semibold">Tonight's price</span>
           <div className="mt-2 flex flex-wrap gap-2">
-            {[40, 50, 60].map((pct) => {
+            {[30, 40, 50].map((pct) => {
               const value = String(Math.round(normalPrice * (1 - pct / 100)));
               const active = price === value;
               return (

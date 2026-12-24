@@ -67,7 +67,7 @@ export default function OwnerPage() {
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) {
-        router.push("/owner/login");
+        router.replace("/owner/login");
         return;
       }
       setEmail(data.user.email ?? "");
@@ -168,6 +168,16 @@ export default function OwnerPage() {
   async function logOut() {
     await supabase.auth.signOut();
     router.push("/");
+  }
+
+  // Checking the login: show a loader, not the dashboard
+  if (!userId) {
+    return (
+      <main className="max-w-3xl mx-auto px-5 py-16 w-full">
+        <div className="h-8 w-48 rounded-lg bg-gray-100 animate-pulse" />
+        <div className="mt-6 h-40 rounded-3xl bg-gray-100 animate-pulse" />
+      </main>
+    );
   }
 
   return (

@@ -61,6 +61,15 @@ export default function StaysPage() {
     const t = params.get("type") ?? "";
     return ["room", "homestay", "farmhouse", "villa"].includes(t) ? t : "all";
   });
+  // Keep ?type= in the address in step with the filter, so a refresh shows the same results
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if ((q.get("type") ?? "all") === type) return;
+    if (type === "all") q.delete("type");
+    else q.set("type", type);
+    const qs = q.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+  }, [type]);
   const [amen, setAmen] = useState<string[]>(wantsPets ? ["pets"] : []);
   const [favOnly, setFavOnly] = useState(false);
   const [sort, setSort] = useState("price");

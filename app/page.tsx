@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { POPULAR, slugify, tagline } from "@/lib/places";
 import { checkinPassed, nightDate } from "@/lib/night";
+import { tonightStatuses } from "@/lib/tonightStatus";
 import { getViewed } from "@/lib/local";
 import { CATEGORIES, CATEGORY_EVENT } from "@/lib/categories";
 import { fetchRatings, type Rating } from "@/lib/ratings";
@@ -172,6 +173,7 @@ export default function Home() {
           .in("property_id", missing);
         for (const d of (vo ?? []) as unknown as Deal[]) if (!checkinPassed(d.latest_checkin, night)) offerBy.set(d.properties.id, d);
       }
+      const statuses = await tonightStatuses(viewedProps.filter((p) => !offerBy.has(p.id)).map((p) => p.id), night);
       setViewed(
         viewedProps.map((p) => {
           const d = offerBy.get(p.id);
@@ -186,6 +188,7 @@ export default function Home() {
                 normalPrice: p.normal_price,
                 maxGuests: p.max_guests,
                 rating: r.get(p.id) ?? null,
+                tonightStatus: statuses.get(p.id) ?? null,
               };
         })
       );
