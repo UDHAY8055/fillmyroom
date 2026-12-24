@@ -31,7 +31,7 @@ export default function OpengraphImage() {
             Room still empty tonight? Book it at up to half price.
           </div>
           <div style={{ marginTop: 28, fontSize: 34, color: "#5f5f5f" }}>
-            Late arrivals welcome · 400+ places in North India · Pay at the property
+            Late arrivals welcome · 400+ places in North India · Secure online payment
           </div>
         </div>
         <div style={{ display: "flex", gap: 16 }}>

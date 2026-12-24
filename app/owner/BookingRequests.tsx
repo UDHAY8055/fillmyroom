@@ -9,7 +9,7 @@ type Booking = {
   guest_phone: string;
   arrival_time: string;
   guests?: number;
-  status: "pending" | "confirmed" | "rejected" | "cancelled";
+  status: "awaiting_payment" | "pending" | "confirmed" | "rejected" | "cancelled" | "expired";
   created_at: string;
 };
 
@@ -18,6 +18,8 @@ const STATUS_STYLE = {
   confirmed: { label: "Confirmed", cls: "bg-green-50 text-green-700" },
   rejected: { label: "Declined", cls: "bg-gray-100 text-muted" },
   cancelled: { label: "Cancelled by guest", cls: "bg-gray-100 text-muted" },
+  expired: { label: "Expired (not answered)", cls: "bg-gray-100 text-muted" },
+  awaiting_payment: { label: "Not paid", cls: "bg-gray-100 text-muted" },
 };
 
 export default function BookingRequests({
@@ -116,7 +118,7 @@ export default function BookingRequests({
 
       <div className="mt-5 space-y-3">
         {bookings?.map((b) => {
-          const s = STATUS_STYLE[b.status];
+          const s = STATUS_STYLE[b.status] ?? STATUS_STYLE.pending;
           return (
             <div key={b.id} className="rounded-2xl border border-line p-4">
               <div className="flex items-start justify-between gap-3">

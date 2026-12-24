@@ -23,7 +23,7 @@ export async function generateMetadata({
   const where = place ? `${name}, ${place.state}` : name;
   return {
     title: `Rooms tonight in ${name} at up to half price`,
-    description: `Arriving late in ${where}? Book rooms, homestays, farmhouses and villas still empty tonight, at up to 50% off. Check in late, pay at the property.`,
+    description: `Arriving late in ${where}? Book rooms, homestays, farmhouses and villas still empty tonight, at up to 50% off. Check in late, pay securely online.`,
     alternates: { canonical: `/tonight/${town}` },
   };
 }

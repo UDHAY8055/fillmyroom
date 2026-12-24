@@ -25,7 +25,7 @@ export default function AboutPage() {
         <li>Tonight only: every deal is for the night you&apos;re in.</li>
         <li>After midnight still counts as last night, until 6 AM.</li>
         <li>Check out at 11 AM the next morning.</li>
-        <li>No online payment. Pay the owner directly.</li>
+        <li>Pay securely online. Full refund if the owner can&apos;t take you.</li>
       </ul>
       <h2>Where we are</h2>
       <p>

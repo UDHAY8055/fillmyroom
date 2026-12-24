@@ -7,9 +7,10 @@ import { supabase } from "@/lib/supabase";
 import { fmtDay, nightsBetween } from "@/lib/dates";
 import { addTrip } from "@/lib/local";
 import { rupees } from "@/lib/listing";
+import PaymentLines from "@/components/PaymentLines";
 
 type Res = {
-  status: "pending" | "confirmed" | "rejected" | "cancelled";
+  status: "awaiting_payment" | "pending" | "confirmed" | "rejected" | "cancelled" | "expired";
   guest_name: string;
   arrival_time: string;
   check_in: string;
@@ -25,12 +26,20 @@ type Res = {
   photo: string | null;
   started: boolean;
   reviewed: boolean;
+  pay_total?: number | null;
+  pay_fee?: number | null;
+  pay_status?: string | null;
+  pay_mode?: string | null;
+  refund_amount?: number | null;
+  refund_note?: string | null;
 };
 
 const STATUS = {
   pending: { icon: "⏳", title: "Waiting for the owner", text: "The owner will check the dates and call you. This page updates by itself.", cls: "bg-amber-50 border-amber-200" },
   confirmed: { icon: "✅", title: "Your stay is confirmed", text: "See you soon! Call the owner if your plans change.", cls: "bg-green-50 border-green-200" },
-  rejected: { icon: "❌", title: "The owner couldn't take these dates", text: "Sorry! Try other dates or another place nearby.", cls: "bg-gray-50 border-line" },
+  rejected: { icon: "❌", title: "The owner couldn't take these dates", text: "Sorry! Your payment is refunded in full. Try other dates or another place nearby.", cls: "bg-gray-50 border-line" },
+  expired: { icon: "⌛", title: "The owner didn't answer in time", text: "Sorry about that. Your payment is refunded in full.", cls: "bg-gray-50 border-line" },
+  awaiting_payment: { icon: "💳", title: "Payment not completed", text: "This request wasn't paid, so it wasn't sent to the owner. Please book again.", cls: "bg-gray-50 border-line" },
   cancelled: { icon: "🚫", title: "You cancelled this stay", text: "No problem. The owner has been freed up.", cls: "bg-gray-50 border-line" },
 };
 
@@ -60,7 +69,13 @@ export default function ReservationPage() {
   }, [load]);
 
   async function cancel() {
-    if (!window.confirm("Cancel this stay?")) return;
+    const paid = r?.pay_status === "paid";
+    const msg = !paid
+      ? "Cancel this stay?"
+      : r?.status === "confirmed"
+        ? `Cancel this stay? You'll get ${rupees(r.total_price)} back. The ${rupees(r.pay_fee ?? 0)} booking fee isn't refunded once the owner has confirmed.`
+        : `Cancel this request? You'll get the full ${rupees(r?.pay_total ?? 0)} back.`;
+    if (!window.confirm(msg)) return;
     setBusy(true);
     await supabase.rpc("cancel_reservation", { p_id: id });
     setBusy(false);
@@ -152,7 +167,15 @@ export default function ReservationPage() {
           <div className="flex justify-between"><span className="text-muted">Guests</span><span className="font-semibold">{r.guests}</span></div>
           <div className="flex justify-between"><span className="text-muted">Arriving</span><span className="font-semibold">{r.arrival_time}</span></div>
           <div className="flex justify-between"><span className="text-muted">{rupees(r.nightly_price)} × {nights} night{nights > 1 ? "s" : ""}</span><span>{rupees(r.total_price)}</span></div>
-          <div className="flex justify-between border-t border-line pt-3 mt-3"><span className="font-semibold">Pay at property</span><span className="font-semibold text-clay">{rupees(r.total_price)}</span></div>
+          <PaymentLines
+            room={r.total_price}
+            total={r.pay_total}
+            fee={r.pay_fee}
+            status={r.pay_status}
+            mode={r.pay_mode}
+            refundAmount={r.refund_amount}
+            refundNote={r.refund_note}
+          />
           <div className="flex justify-between text-xs text-muted pt-1"><span>Booking ID</span><span>{id.slice(0, 8).toUpperCase()}</span></div>
         </div>
       </div>

@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "FillMyRoom · Tonight's empty rooms",
     short_name: "FillMyRoom",
-    description: "Rooms still empty tonight at up to half price, across North India. Pay at the property.",
+    description: "Rooms still empty tonight at up to half price, across North India. Book and pay securely online.",
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",

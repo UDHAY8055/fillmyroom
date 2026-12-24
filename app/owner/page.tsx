@@ -13,6 +13,7 @@ import Link from "next/link";
 import PlaceSwitcher, { type PlaceSummary } from "./PlaceSwitcher";
 import RequestsInbox from "./RequestsInbox";
 import LocationPicker from "./LocationPicker";
+import Earnings from "./Earnings";
 
 const PICK_KEY = "fmr_owner_place";
 
@@ -366,6 +367,8 @@ export default function OwnerPage() {
                 <BlockDates propertyId={property.id} refreshKey={calKey} />
               </>
             )}
+
+            <Earnings key={`earn-${property.id}-${calKey}`} propertyId={property.id} />
 
             <LocationPicker
               propertyId={property.id}

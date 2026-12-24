@@ -8,6 +8,7 @@ import { todayDate } from "@/lib/night";
 import { addDays, fmtDay, isDay, nightsBetween, nightsList } from "@/lib/dates";
 import { rupees } from "@/lib/listing";
 import Calendar from "@/components/Calendar";
+import { BOOKING_FEE } from "@/lib/payments";
 
 const field = "block px-4 py-2.5 text-left";
 const fieldLabel = "block text-[10px] font-bold uppercase tracking-wide";
@@ -153,7 +154,7 @@ export default function StayBooking({
         >
           {ready ? "Request to book" : "Check availability"}
         </button>
-        <p className="mt-3 text-center text-sm text-muted">You won&apos;t be charged anything</p>
+        <p className="mt-3 text-center text-sm text-muted">You won&apos;t be charged yet</p>
 
         {clash && <p className="mt-3 text-sm text-red-600">Some of these nights are already booked. Pick other dates.</p>}
 
@@ -165,9 +166,13 @@ export default function StayBooking({
               </span>
               <span>{rupees(nightlyPrice * nights)}</span>
             </div>
+            <div className="flex justify-between">
+              <span className="underline decoration-dotted">Booking fee</span>
+              <span>{rupees(BOOKING_FEE)}</span>
+            </div>
             <div className="flex justify-between border-t border-line pt-4 font-semibold">
-              <span>Total · pay at property</span>
-              <span>{rupees(nightlyPrice * nights)}</span>
+              <span>Total · pay online</span>
+              <span>{rupees(nightlyPrice * nights + BOOKING_FEE)}</span>
             </div>
           </div>
         )}

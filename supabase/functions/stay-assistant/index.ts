@@ -170,12 +170,12 @@ function keywordAll(text: string, prev: Filters): { f: Filters; intent: string; 
   const t = text.toLowerCase();
   if (placeInText(text)) return { f, intent: "search", answer: null };
   const A: [RegExp, string][] = [
-    [/\b(pay|payment|upi|card|cash|advance)\b/, "You book online and pay at the property, so no card or advance is needed."],
-    [/\b(cancel|refund)\b/, "You can cancel from your booking page anytime before you arrive. Nothing is charged online, so there's no refund to wait for."],
+    [/\b(pay|payment|upi|card|cash|advance)\b/, "You pay online when you book (UPI, card or netbanking): the room price plus a ₹49 booking fee. If the host can't take you, you get a full refund automatically."],
+    [/\b(cancel|refund)\b/, "Cancel from your booking page. Before the host confirms you get everything back; after they confirm, the room price is refunded and the ₹49 fee is kept. Refunds are automatic and take 5–7 working days."],
     [/check.?in|reach late|late arrival|after.*(time|midnight)|arrive late/, "Each deal shows the host's latest check-in time. If you'll be later than that, call the host (their number appears once they confirm), or pick a place with a later check-in. A night runs until 6 AM, and check-out is 11 AM."],
     [/check.?out/, "Check-out is 11 AM. A night runs until 6 AM, so a 2 AM booking counts as the previous night."],
     [/\b(host|list my|my property|my hotel|my homestay|owner)\b/, "Hosts list for free: tap \"Become a host\", add your place, then post tonight's empty rooms at a discount whenever you like."],
-    [/\b(future|advance|next week|planned|dates)\b/, "For future dates, switch the search to Dates. You send a request at the host's usual price, and the host accepts or declines."],
+    [/\b(future|advance|next week|planned|dates)\b/, "For future dates, switch the search to Dates. You send a request at the host's usual price, and the host accepts or declines. You pay online with the request and get a full refund if they decline."],
   ];
   for (const [re, ans] of A) if (re.test(t)) return { f, intent: "question", answer: ans + " Where are you headed?" };
   return { f, intent: "search", answer: null };
@@ -257,7 +257,8 @@ async function gemini(
 }
 
 const FAQ = `About FillMyRoom (use only these facts when answering questions):
-- Hosts post rooms still empty tonight at up to half price. Travellers book and PAY AT THE PROPERTY (no online payment).
+- Hosts post rooms still empty tonight at up to half price. Travellers PAY ONLINE when booking (UPI, card or netbanking via Razorpay): room price + a ₹49 FillMyRoom booking fee. Nothing more to pay at the property. Hosts keep 100% of the room price.
+- Refunds are automatic: full refund if the host declines, doesn't answer in time, or the guest cancels before the host confirms. If the guest cancels after the host confirmed, the room price is refunded and the ₹49 fee is kept. Banks take 5–7 working days.
 - A "night" runs until 6 AM: booking at 2 AM counts as the previous night. Check-out is 11 AM. Each deal shows the host's latest check-in time.
 - Tonight deals are booked instantly; the host confirms and then the guest sees the host's phone number on the booking page.
 - Planned stays (future dates, 1–30 nights) are request-to-book at the host's usual price; the host accepts or declines.
@@ -278,7 +279,8 @@ Rules:
 - amenities only from ${JSON.stringify(AMENITIES)}.
 - intent "question" for questions about how the site works (payment, cancellation, check-in...): put a 1–3 sentence answer in "answer" using only these facts:
 ${FAQ}
-- intent "other" for greetings/off-topic: give a short friendly "answer" steering back to finding a stay.`;
+- intent "other" for greetings/off-topic: give a short friendly "answer" steering back to finding a stay.
+- LANGUAGE: write "answer" in the same language and style as the traveller's latest message. Hinglish (Hindi in Roman letters) gets a Hinglish answer, Hindi script gets Hindi, English gets English.`;
 }
 
 // ---------- search ----------

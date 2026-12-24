@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     template: "%s · FillMyRoom",
   },
   description:
-    "Arriving late? Book rooms, homestays, farmhouses and villas that are still empty tonight, at up to half price. Manali, Kasol, Shimla, Rishikesh and 400+ places across every district of North India. Pay at the property.",
+    "Arriving late? Book rooms, homestays, farmhouses and villas that are still empty tonight, at up to half price. Manali, Kasol, Shimla, Rishikesh and 400+ places across every district of North India. Pay securely online.",
   keywords: [
     "last minute hotel",
     "tonight hotel deals",
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     url: SITE_URL,
     title: "FillMyRoom · Tonight's empty rooms at up to half price",
     description:
-      "Arriving late? Book a room that's still empty tonight, at up to half price. Pay at the property.",
+      "Arriving late? Book a room that's still empty tonight, at up to half price. Pay securely online.",
   },
   appleWebApp: { capable: true, title: "FillMyRoom", statusBarStyle: "default" },
   twitter: {

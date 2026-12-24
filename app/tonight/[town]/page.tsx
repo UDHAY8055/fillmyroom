@@ -201,7 +201,7 @@ export default function TonightPage() {
             <p className="mt-1 text-sm text-muted">
               {place ? `${place.state} · ` : ""}
               {stay ? `Check in tonight ${stay.checkIn} · check out ${stay.checkOut}, 11 AM` : "Tonight"}
-              {guests > 1 ? ` · ${guests} guests` : ""} · pay at the property
+              {guests > 1 ? ` · ${guests} guests` : ""} · pay online
             </p>
           </div>
           <label className="flex items-center gap-2 text-sm">

@@ -169,7 +169,7 @@ export default function StaysPage() {
             </h1>
             <p className="mt-1 text-sm text-muted">
               {fmtRange(checkin, checkout)} · {nights} night{nights > 1 ? "s" : ""}
-              {guests > 1 ? ` · ${guests} guests` : ""} · request to book, pay at the property
+              {guests > 1 ? ` · ${guests} guests` : ""} · request to book, pay online
             </p>
           </div>
           <label className="flex items-center gap-2 text-sm">

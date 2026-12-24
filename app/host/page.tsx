@@ -28,7 +28,7 @@ const STEPS = [
 const WHY = [
   { title: "Something is better than nothing", text: "An empty room earns ₹0. A half-price guest at 11 PM still pays you." },
   { title: "You stay in control", text: "You choose the price, the number of rooms, and how late you'll open the door." },
-  { title: "Paid directly, at your property", text: "Guests pay you in cash or UPI when they arrive. No waiting for payouts." },
+  { title: "Guests pay online, upfront", text: "Every request is already paid, so no no-shows. You keep 100% of your room price; guests pay a small booking fee." },
   { title: "Gone by morning", text: "Tonight's offer disappears automatically at 6 AM. Nothing to clean up." },
 ];
 

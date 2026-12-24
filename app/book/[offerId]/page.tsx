@@ -10,6 +10,8 @@ import { discount, rupees, typeStyle } from "@/lib/listing";
 import { PROPERTY_FIELDS, type FullProperty } from "@/lib/property";
 import { fetchRatings, type Rating } from "@/lib/ratings";
 import ListingView from "@/components/ListingView";
+import { BOOKING_FEE, checkout } from "@/lib/payments";
+import { useDemoPay } from "@/components/DemoPay";
 
 type Offer = {
   id: string;
@@ -40,6 +42,7 @@ export default function BookPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [rating, setRating] = useState<Rating | null>(null);
+  const demo = useDemoPay();
 
   useEffect(() => {
     supabase
@@ -62,22 +65,24 @@ export default function BookPage() {
     e.preventDefault();
     setSending(true);
     setError("");
-    const id = crypto.randomUUID();
-    const { error } = await supabase.from("bookings").insert({
-      id,
-      offer_id: offerId,
-      guest_name: name.trim(),
-      guest_phone: phone.trim(),
-      arrival_time: arrival,
-      guests,
-    });
-    if (error) {
+    try {
+      const { id } = await checkout(
+        {
+          action: "start_booking",
+          offer_id: offerId,
+          guest_name: name.trim(),
+          guest_phone: phone.trim(),
+          arrival_time: arrival,
+          guests,
+        },
+        demo.ask
+      );
+      addTrip(id);
+      router.push(`/booking/${id}?new=1`);
+    } catch (err) {
       setSending(false);
-      setError("Something went wrong. Please try again.");
-      return;
+      setError((err as Error).message);
     }
-    addTrip(id);
-    router.push(`/booking/${id}?new=1`);
   }
 
   if (offer === undefined) {
@@ -128,9 +133,15 @@ export default function BookPage() {
           <span>−{rupees(saved)}</span>
         </div>
       )}
+      <div className="flex justify-between">
+        <span className="underline decoration-dotted" title="Helps us keep FillMyRoom running. Refunded if the host declines.">
+          Booking fee
+        </span>
+        <span>{rupees(BOOKING_FEE)}</span>
+      </div>
       <div className="flex justify-between border-t border-line pt-4 font-semibold">
-        <span>Total · pay at property</span>
-        <span>{rupees(offer.price)}</span>
+        <span>Total · pay online</span>
+        <span>{rupees(offer.price + BOOKING_FEE)}</span>
       </div>
     </div>
   );
@@ -147,7 +158,7 @@ export default function BookPage() {
           >
             ‹
           </button>
-          <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-tight">Request to book</h1>
+          <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-tight">Confirm and pay</h1>
         </div>
 
         <div className="mt-8 grid md:grid-cols-[1fr_420px] gap-12 lg:gap-20 items-start">
@@ -218,10 +229,10 @@ export default function BookPage() {
             <section className="py-8 border-b border-line">
               <h2 className="text-[22px] font-semibold">Payment</h2>
               <div className="mt-4 rounded-xl bg-clay-light p-4 flex gap-3">
-                <span className="text-2xl">💵</span>
+                <span className="text-2xl">🔒</span>
                 <p className="text-sm">
-                  <span className="font-semibold">Nothing to pay now.</span> Pay {rupees(offer.price)} to the owner when you
-                  arrive, in cash or UPI.
+                  <span className="font-semibold">Pay {rupees(offer.price + BOOKING_FEE)} securely online</span> with UPI, card or
+                  netbanking. If the host can&apos;t confirm your room, you get a full refund automatically.
                 </p>
               </div>
             </section>
@@ -238,10 +249,10 @@ export default function BookPage() {
                 disabled={sending}
                 className="mt-6 w-full sm:w-auto sm:px-12 bg-clay hover:bg-clay-dark disabled:opacity-60 text-white font-semibold text-lg rounded-xl py-3.5 transition"
               >
-                {sending ? "Sending…" : "Send request"}
+                {sending ? "Opening payment…" : `Pay ${rupees(offer.price + BOOKING_FEE)} & book`}
               </button>
               <p className="mt-3 text-xs text-muted">
-                By sending, you agree to the <Link href="/terms" className="underline">Terms</Link>. The owner will call you to confirm.
+                By paying, you agree to the <Link href="/terms" className="underline">Terms</Link>. The owner will call you to confirm.
               </p>
             </section>
           </form>
@@ -274,6 +285,7 @@ export default function BookPage() {
             {priceLines}
           </aside>
         </div>
+        {demo.modal}
       </main>
     );
   }
@@ -312,9 +324,9 @@ export default function BookPage() {
         onClick={() => setStep("confirm")}
         className="mt-4 w-full bg-clay hover:bg-clay-dark text-white font-semibold text-lg rounded-xl py-3.5 transition"
       >
-        Request to book
+        Reserve
       </button>
-      <p className="mt-3 text-center text-sm text-muted">You won&apos;t be charged anything</p>
+      <p className="mt-3 text-center text-sm text-muted">You&apos;ll pay online on the next step</p>
       <div className="mt-5">{priceLines}</div>
       {offer.rooms_left <= 2 && p.property_type !== "farmhouse" && p.property_type !== "villa" && (
         <p className="mt-5 rounded-xl bg-[#F7F7F7] px-4 py-3 text-sm">
@@ -339,7 +351,7 @@ export default function BookPage() {
           </p>
         </div>
         <button onClick={() => setStep("confirm")} className="bg-clay text-white font-semibold rounded-xl px-6 py-3">
-          Request to book
+          Reserve
         </button>
       </div>
     </>

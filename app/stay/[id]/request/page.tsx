@@ -9,6 +9,8 @@ import { fmtDay, isDay, nightsBetween } from "@/lib/dates";
 import { addTrip } from "@/lib/local";
 import { rupees, typeStyle } from "@/lib/listing";
 import { fetchRatings, type Rating } from "@/lib/ratings";
+import { BOOKING_FEE, checkout as payCheckout } from "@/lib/payments";
+import { useDemoPay } from "@/components/DemoPay";
 
 type Prop = {
   id: string;
@@ -47,6 +49,7 @@ export default function StayRequestPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [past, setPast] = useState(false);
+  const demo = useDemoPay();
 
   useEffect(() => {
     if (valid && checkin < todayDate()) setPast(true);
@@ -64,26 +67,26 @@ export default function StayRequestPage() {
     e.preventDefault();
     setSending(true);
     setError("");
-    const rid = crypto.randomUUID();
-    const { error } = await supabase.from("reservations").insert({
-      id: rid,
-      property_id: id,
-      check_in: checkin,
-      check_out: checkout,
-      guests,
-      guest_name: name.trim(),
-      guest_phone: phone.trim(),
-      arrival_time: arrival,
-    });
-    if (error) {
+    try {
+      const { id: rid } = await payCheckout(
+        {
+          action: "start_stay",
+          property_id: id,
+          check_in: checkin,
+          check_out: checkout,
+          guests,
+          guest_name: name.trim(),
+          guest_phone: phone.trim(),
+          arrival_time: arrival,
+        },
+        demo.ask
+      );
+      addTrip(rid, "stay");
+      router.push(`/reservation/${rid}?new=1`);
+    } catch (err) {
       setSending(false);
-      setError(error.message.includes("passed") || error.message.includes("nights") || error.message.includes("guests")
-        ? error.message
-        : "Something went wrong. Please try again.");
-      return;
+      setError((err as Error).message);
     }
-    addTrip(rid, "stay");
-    router.push(`/reservation/${rid}?new=1`);
   }
 
   if (p === undefined) {
@@ -170,9 +173,10 @@ export default function StayRequestPage() {
           <section className="py-8 border-b border-line">
             <h2 className="text-[22px] font-semibold">Payment</h2>
             <div className="mt-4 rounded-xl bg-clay-light p-4 flex gap-3">
-              <span className="text-2xl">💵</span>
+              <span className="text-2xl">🔒</span>
               <p className="text-sm">
-                <span className="font-semibold">Nothing to pay now.</span> Pay {rupees(total)} to the owner at check-in, in cash or UPI.
+                <span className="font-semibold">Pay {rupees(total + BOOKING_FEE)} securely online</span> with UPI, card or netbanking.
+                If the owner declines or doesn&apos;t answer before your check-in day, you get a full refund automatically.
               </p>
             </div>
           </section>
@@ -180,16 +184,16 @@ export default function StayRequestPage() {
           <section className="py-8">
             <h2 className="text-[22px] font-semibold">Ground rules</h2>
             <ul className="mt-3 list-disc pl-5 text-ink/85 space-y-1.5 text-[15px]">
-              <li>Your request is confirmed only when the owner accepts it.</li>
+              <li>Your request is confirmed only when the owner accepts it. If they decline, you get your money back in full.</li>
               <li>Carry a valid photo ID for check-in. Checkout is by 11 AM.</li>
               <li>If your plans change, cancel from your booking page as early as you can.</li>
             </ul>
             {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
             <button disabled={sending} className="mt-6 w-full sm:w-auto sm:px-12 bg-clay hover:bg-clay-dark disabled:opacity-60 text-white font-semibold text-lg rounded-xl py-3.5 transition">
-              {sending ? "Sending…" : "Send request"}
+              {sending ? "Opening payment…" : `Pay ${rupees(total + BOOKING_FEE)} & request`}
             </button>
             <p className="mt-3 text-xs text-muted">
-              By sending, you agree to the <Link href="/terms" className="underline">Terms</Link>.
+              By paying, you agree to the <Link href="/terms" className="underline">Terms</Link>, including the refund rules.
             </p>
           </section>
         </form>
@@ -220,13 +224,18 @@ export default function StayRequestPage() {
               </span>
               <span>{rupees(total)}</span>
             </div>
+            <div className="flex justify-between">
+              <span className="underline decoration-dotted">Booking fee</span>
+              <span>{rupees(BOOKING_FEE)}</span>
+            </div>
             <div className="flex justify-between border-t border-line pt-4 font-semibold">
-              <span>Total · pay at property</span>
-              <span>{rupees(total)}</span>
+              <span>Total · pay online</span>
+              <span>{rupees(total + BOOKING_FEE)}</span>
             </div>
           </div>
         </aside>
       </div>
+      {demo.modal}
     </main>
   );
 }

@@ -14,7 +14,7 @@ type Res = {
   guest_name: string;
   guest_phone: string;
   arrival_time: string;
-  status: "pending" | "confirmed" | "rejected" | "cancelled";
+  status: "awaiting_payment" | "pending" | "confirmed" | "rejected" | "cancelled" | "expired";
   total_price: number;
 };
 
@@ -23,6 +23,8 @@ const BADGE = {
   confirmed: { label: "Confirmed", cls: "bg-green-50 text-green-700" },
   rejected: { label: "Declined", cls: "bg-gray-100 text-muted" },
   cancelled: { label: "Cancelled by guest", cls: "bg-gray-100 text-muted" },
+  expired: { label: "Expired (not answered)", cls: "bg-gray-100 text-muted" },
+  awaiting_payment: { label: "Not paid", cls: "bg-gray-100 text-muted" },
 };
 
 // Owner: requests for future dates (usual price)

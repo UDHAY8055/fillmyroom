@@ -13,7 +13,7 @@ const SECTIONS = [
     items: [
       {
         q: "How does FillMyRoom work?",
-        a: "Owners post rooms that are still empty tonight at up to half price. You pick one, send a request with your name, phone and arrival time, and the owner confirms. You pay at the property.",
+        a: "Owners post rooms that are still empty tonight at up to half price. You pick one, pay online with your name, phone and arrival time, and the owner confirms. If they can't take you, you get a full refund.",
       },
       {
         q: "I'm arriving after midnight. Which night do I book?",
@@ -25,15 +25,19 @@ const SECTIONS = [
       },
       {
         q: "Can I book for future dates?",
-        a: "Yes. In the search, tap When → Dates and pick check-in and checkout. Planned stays are at the owner's usual price; half price is only for tonight's empty rooms. The owner confirms your request, and you pay at the property.",
+        a: "Yes. In the search, tap When → Dates and pick check-in and checkout. Planned stays are at the owner's usual price; half price is only for tonight's empty rooms. You pay online when you send the request, and get a full refund if the owner declines.",
       },
       {
         q: "How do I pay?",
-        a: "Directly to the owner when you arrive, usually in cash or UPI. FillMyRoom never asks you to pay online.",
+        a: "Online, when you book, with UPI, card or netbanking. You pay the room price plus a ₹49 booking fee. Nothing more to pay at the property.",
       },
       {
         q: "My plans changed. How do I cancel?",
-        a: "Please call the owner as soon as you can, using the number on your booking page, so they can give the room to someone else.",
+        a: "Tap \"Cancel booking\" on your booking page. Before the owner confirms, you get everything back. After they confirm, you get the room price back and the ₹49 booking fee is kept. Please also call the owner so they can give the room to someone else.",
+      },
+      {
+        q: "When do I get my refund?",
+        a: "Refunds start automatically and go back to the way you paid. Banks usually take 5–7 working days to show the money. Your booking page shows the refund status.",
       },
     ],
   },

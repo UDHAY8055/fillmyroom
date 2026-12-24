@@ -7,9 +7,10 @@ import { supabase } from "@/lib/supabase";
 import { stayDates } from "@/lib/night";
 import { slugify } from "@/lib/places";
 import { addTrip } from "@/lib/local";
+import PaymentLines from "@/components/PaymentLines";
 
 type Booking = {
-  status: "pending" | "confirmed" | "rejected" | "cancelled";
+  status: "awaiting_payment" | "pending" | "confirmed" | "rejected" | "cancelled" | "expired";
   guest_name: string;
   arrival_time: string;
   offer_date: string;
@@ -22,6 +23,12 @@ type Booking = {
   reviewed: boolean;
   guests?: number;
   photo?: string | null;
+  pay_total?: number | null;
+  pay_fee?: number | null;
+  pay_status?: string | null;
+  pay_mode?: string | null;
+  refund_amount?: number | null;
+  refund_note?: string | null;
 };
 
 const STATUS = {
@@ -40,13 +47,25 @@ const STATUS = {
   rejected: {
     icon: "❌",
     title: "The owner couldn't take this booking",
-    text: "Sorry! The room may have just been filled. There may be other rooms nearby.",
+    text: "Sorry! The room may have just been filled. Your payment is refunded in full. There may be other rooms nearby.",
     cls: "bg-gray-50 border-line",
   },
   cancelled: {
     icon: "🚫",
     title: "You cancelled this booking",
     text: "No problem. The room has been given back to the owner.",
+    cls: "bg-gray-50 border-line",
+  },
+  expired: {
+    icon: "⌛",
+    title: "The owner didn't answer in time",
+    text: "Sorry about that. Your payment is refunded in full.",
+    cls: "bg-gray-50 border-line",
+  },
+  awaiting_payment: {
+    icon: "💳",
+    title: "Payment not completed",
+    text: "This booking wasn't paid, so it wasn't sent to the owner. Please book again.",
     cls: "bg-gray-50 border-line",
   },
 };
@@ -82,7 +101,13 @@ export default function BookingStatusPage() {
   }, [load]);
 
   async function cancel() {
-    if (!window.confirm("Cancel this booking? The owner will get the room back.")) return;
+    const paid = b?.pay_status === "paid";
+    const msg = !paid
+      ? "Cancel this booking? The owner will get the room back."
+      : b?.status === "confirmed"
+        ? `Cancel this booking? You'll get ${rupees(b.price)} back. The ${rupees(b.pay_fee ?? 0)} booking fee isn't refunded once the owner has confirmed.`
+        : `Cancel this booking? You'll get the full ${rupees(b?.pay_total ?? 0)} back.`;
+    if (!window.confirm(msg)) return;
     setCancelling(true);
     await supabase.rpc("cancel_booking", { p_id: id });
     setCancelling(false);
@@ -219,10 +244,15 @@ export default function BookingStatusPage() {
             <span className="text-muted">Check out by</span>
             <span className="font-semibold">11 AM, {stay.checkOut}</span>
           </div>
-          <div className="flex justify-between border-t border-line pt-3 mt-3">
-            <span className="font-semibold">Pay at property</span>
-            <span className="font-semibold text-clay">{rupees(b.price)}</span>
-          </div>
+          <PaymentLines
+            room={b.price}
+            total={b.pay_total}
+            fee={b.pay_fee}
+            status={b.pay_status}
+            mode={b.pay_mode}
+            refundAmount={b.refund_amount}
+            refundNote={b.refund_note}
+          />
           <div className="flex justify-between text-xs text-muted pt-1">
             <span>Booking ID</span>
             <span>{id.slice(0, 8).toUpperCase()}</span>

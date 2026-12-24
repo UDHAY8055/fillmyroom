@@ -22,7 +22,9 @@ export default function TermsPage() {
       <h2>2. Bookings and payment</h2>
       <ul>
         <li>A request is only a booking once the host accepts it.</li>
-        <li>The traveller pays the host directly at the property, at the price shown when booking.</li>
+        <li>The traveller pays online when booking: the room price shown plus a ₹49 FillMyRoom booking fee. Payments are processed by our payment partner (Razorpay); we never see card details.</li>
+        <li>The host receives 100% of the room price for confirmed stays.</li>
+        <li>Refunds: if the host declines, doesn&apos;t answer in time, or the traveller cancels before the host confirms, the full amount is refunded. If the traveller cancels after the host confirms, the room price is refunded and the booking fee is kept. Refunds go back to the original payment method within 5–7 working days.</li>
         <li>A &quot;night&quot; runs until 6 AM; check-out is 11 AM the next morning unless the host agrees otherwise.</li>
       </ul>
       <h2>3. Hosts</h2>

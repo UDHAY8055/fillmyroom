@@ -105,10 +105,10 @@ export default function ListingView({
               </div>
             </div>
             <div className="flex gap-5">
-              <span className="text-2xl w-7 text-center">💵</span>
+              <span className="text-2xl w-7 text-center">🔒</span>
               <div>
-                <h3 className="font-semibold">Pay at the property</h3>
-                <p className="text-sm text-muted">No online payment. Pay the owner in cash or UPI when you arrive.</p>
+                <h3 className="font-semibold">Pay securely online</h3>
+                <p className="text-sm text-muted">UPI, card or netbanking. Full refund if the owner can&apos;t take you.</p>
               </div>
             </div>
             <div className="flex gap-5">

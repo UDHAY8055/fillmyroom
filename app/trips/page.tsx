@@ -102,7 +102,7 @@ export default function TripsPage() {
             {r.town} · {r.kind === "tonight" ? "🌙 Tonight deal" : "📅 Planned stay"}
           </p>
           <p className="mt-1 text-sm">{r.dates}</p>
-          <p className="text-sm text-muted">Pay at property: {rupees(r.price)}</p>
+          <p className="text-sm text-muted">Room price: {rupees(r.price)}</p>
           <button
             onClick={() => {
               removeTrip(r.id);
