@@ -167,6 +167,22 @@ export default function TonightPage() {
       amen.every((a) => (p.amenities ?? []).includes(a))
   );
   const stay = night ? stayDates(night) : null;
+
+  // Why nothing is bookable: filters, everything sold out, check-in closed, or nothing posted yet
+  const empty = (() => {
+    if (offers && offers.length > 0)
+      return { title: "No places match your filters", text: "There are rooms tonight, just not with these filters. Try removing some." };
+    const vals = [...statuses.values()];
+    const sold = vals.filter((v) => v === "sold_out").length;
+    const closed = vals.filter((v) => v === "closed").length;
+    if (sold && !closed)
+      return { title: `All rooms in ${townName} are sold out tonight`, text: "Every room posted tonight has been booked. Try a nearby place, or turn on 🔔 Alert me." };
+    if (closed && !sold)
+      return { title: `Tonight's check-in has closed in ${townName}`, text: "The places posted tonight have stopped taking late arrivals. Try a nearby place with a later check-in." };
+    if (sold && closed)
+      return { title: `No rooms available in ${townName} right now`, text: "Tonight's rooms are either booked or past their check-in time. Try a nearby place." };
+    return { title: `No rooms posted in ${townName} yet tonight`, text: "Owners post empty rooms through the evening and night. Check again soon, or try a nearby place." };
+  })();
   const filterCount = (type !== "all" ? 1 : 0) + (maxPrice ? 1 : 0) + amen.length + (favOnly ? 1 : 0);
   const priceCap = Math.max(1000, ...(offers ?? []).map((o) => o.price));
   const toggleAmen = (a: string) => setAmen(amen.includes(a) ? amen.filter((x) => x !== a) : [...amen, a]);
@@ -265,14 +281,8 @@ export default function TonightPage() {
         {shown !== null && shown.length === 0 && (
           <div className="mt-6 rounded-3xl bg-[#F7F7F7] p-10 text-center">
             <div className="text-4xl">🌙</div>
-            <h2 className="mt-3 text-xl font-semibold">
-              {offers && offers.length > 0 ? "No exact matches" : `No rooms posted in ${townName} yet tonight`}
-            </h2>
-            <p className="mt-1 text-muted">
-              {offers && offers.length > 0
-                ? "Try removing some filters."
-                : "Owners post empty rooms through the evening and night. Check again soon, or try a nearby place."}
-            </p>
+            <h2 className="mt-3 text-xl font-semibold">{empty.title}</h2>
+            <p className="mt-1 text-muted">{empty.text}</p>
             {offers && offers.length > 0 ? (
               <button onClick={clearAll} className="mt-5 rounded-xl border border-ink px-5 py-3 font-semibold hover:bg-white">
                 Remove all filters

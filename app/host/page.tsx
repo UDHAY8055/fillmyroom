@@ -16,7 +16,7 @@ const STEPS = [
   {
     icon: "🌙",
     title: "Room still empty at night? Post it",
-    text: "Pick a price (40%, 50% or 60% off) and how late guests can check in. It goes live straight away.",
+    text: "Pick a price (30%, 40% or 50% off, or type your own) and how late guests can check in. It goes live straight away. Or let Autopilot post it for you every evening (20–50% off).",
   },
   {
     icon: "📞",
