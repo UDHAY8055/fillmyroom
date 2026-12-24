@@ -19,9 +19,9 @@ drop policy if exists "Admins can see admins" on admins;
 create policy "Admins can see admins" on admins for select to authenticated
 using (user_id = auth.uid());
 
--- Make the founder an admin
+-- Make the founder an admin (put your own login email here)
 insert into admins (user_id)
-select id from auth.users where email = 'udhayveer033@gmail.com'
+select id from auth.users where email = 'you@example.com'
 on conflict (user_id) do nothing;
 
 create or replace function is_admin()
