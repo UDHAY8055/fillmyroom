@@ -191,6 +191,7 @@ async function pickModels(): Promise<string[]> {
   try {
     const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {
       headers: { "x-goog-api-key": GEMINI_KEY },
+      signal: AbortSignal.timeout(4000),
     });
     const data = await r.json();
     names = (data.models ?? [])
@@ -211,11 +212,20 @@ async function pickModels(): Promise<string[]> {
 }
 
 // Calls Gemini; if a model is busy or missing, tries the next one
-async function gemini(system: string, contents: { role: string; parts: { text: string }[] }[], asJson: boolean): Promise<string> {
+async function gemini(
+  system: string,
+  contents: { role: string; parts: { text: string }[] }[],
+  asJson: boolean,
+  deadline: number // ms timestamp: give up by then so the guest always gets a reply
+): Promise<string> {
   const models = await pickModels();
   let lastErr = "";
   for (const model of models.slice(0, 3)) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    const left = deadline - Date.now();
+    if (left < 1500) break;
+    let r: Response;
+    try {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY },
       body: JSON.stringify({
@@ -223,11 +233,16 @@ async function gemini(system: string, contents: { role: string; parts: { text: s
         contents,
         generationConfig: {
           temperature: asJson ? 0.1 : 0.6,
-          maxOutputTokens: asJson ? 400 : 220,
+          maxOutputTokens: 2048, // newer models "think" first, which uses part of this
           ...(asJson ? { responseMimeType: "application/json" } : {}),
         },
       }),
+      signal: AbortSignal.timeout(Math.min(left, asJson ? 9000 : 7000)),
     });
+    } catch (e) {
+      lastErr = `${model}: ${(e as Error).name === "TimeoutError" ? "timed out" : (e as Error).message}`;
+      continue; // slow or unreachable: try the next model if time allows
+    }
     if (r.ok) {
       const data = await r.json();
       const text = (data.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
@@ -378,7 +393,13 @@ function templateReply(f: Filters, cards: Card[], expanded: { from: string; town
   return `Here ${cards.length === 1 ? "is 1 option" : `are ${cards.length} options`} in ${f.place} ${when}${f.max_price ? ` under ${rupees(f.max_price)} a night` : ""}, cheapest first.${near} Tap one to book.`;
 }
 
-async function aiReply(userText: string, f: Filters, cards: Card[], expanded: { from: string; towns: string[] } | null): Promise<string> {
+async function aiReply(
+  userText: string,
+  f: Filters,
+  cards: Card[],
+  expanded: { from: string; towns: string[] } | null,
+  deadline: number
+): Promise<string> {
   const facts = {
     request: userText,
     search: f,
@@ -388,12 +409,14 @@ async function aiReply(userText: string, f: Filters, cards: Card[], expanded: { 
   return await gemini(
     `You are "Ask FillMyRoom", a warm, concise stay assistant for late travellers in North India. Write 1–3 short sentences (max 60 words) replying to the traveller based ONLY on the JSON facts. The listing cards are shown under your message, so don't repeat every price; highlight the best pick or two and mention any useful detail (late check-in, nearby town). If results are empty, say so kindly and suggest one concrete change (budget, nearby town, dates). Never invent listings, prices or facts. Use ₹. No markdown.`,
     [{ role: "user", parts: [{ text: JSON.stringify(facts) }] }],
-    false
+    false,
+    deadline
   );
 }
 
 // ---------- handler ----------
 Deno.serve(async (req) => {
+  const started = Date.now();
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
@@ -436,9 +459,11 @@ Deno.serve(async (req) => {
       const raw = await gemini(
         extractPrompt(prev),
         messages.map((m) => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] })),
-        true
+        true,
+        started + 11000
       );
-      const x = JSON.parse(raw.replace(/^```json\s*|\s*```$/g, ""));
+      const jsonText = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
+      const x = JSON.parse(jsonText);
       intent = ["search", "question", "other"].includes(x.intent) ? x.intent : "search";
       answer = typeof x.answer === "string" ? x.answer.slice(0, 600) : null;
       f = {
@@ -497,7 +522,7 @@ Deno.serve(async (req) => {
   let reply = templateReply(f, cards, expanded, placeKnown);
   if (ai && placeKnown) {
     try {
-      const r = await aiReply(last.text, f, cards, expanded);
+      const r = await aiReply(last.text, f, cards, expanded, started + 19000);
       if (r) reply = r;
     } catch (e) {
       console.error("reply failed:", (e as Error).message);
