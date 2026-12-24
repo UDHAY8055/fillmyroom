@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import ListingCard, { isGuestFavourite } from "@/components/ListingCard";
 import { findPlace } from "@/lib/places";
-import { nightDate, stayDates } from "@/lib/night";
+import { checkinPassed, nightDate, stayDates } from "@/lib/night";
 import { AMENITIES, discount, rupees } from "@/lib/listing";
 import { fetchRatings, type Rating } from "@/lib/ratings";
 import { openSearch } from "@/lib/search";
@@ -70,7 +70,11 @@ export default function TonightPage() {
   const [offers, setOffers] = useState<Offer[] | null>(null);
   const [others, setOthers] = useState<Prop[]>([]);
   const [ratings, setRatings] = useState<Map<string, Rating>>(new Map());
-  const [type, setType] = useState("all");
+  // Category from the header (?type=villa); "all" otherwise
+  const [type, setType] = useState(() => {
+    const t = params.get("type") ?? "";
+    return ["room", "homestay", "farmhouse", "villa"].includes(t) ? t : "all";
+  });
   const [maxPrice, setMaxPrice] = useState(0); // 0 = any
   const [amen, setAmen] = useState<string[]>(wantsPets ? ["pets"] : []);
   const [favOnly, setFavOnly] = useState(false);
@@ -92,7 +96,8 @@ export default function TonightPage() {
         .order("price"),
       supabase.from("properties").select(fields).eq("town", townName).eq("approved", true).limit(40),
     ]).then(async ([o, p]) => {
-      const offerList = (o.data ?? []) as unknown as Offer[];
+      // Hide deals whose latest check-in time has already passed tonight
+      const offerList = ((o.data ?? []) as unknown as Offer[]).filter((x) => !checkinPassed(x.latest_checkin, n));
       const propList = (p.data ?? []) as Prop[];
       setOffers(offerList);
       setOthers(propList);
@@ -202,7 +207,7 @@ export default function TonightPage() {
             <p className="mt-1 text-sm text-muted">
               {place ? `${place.state} · ` : ""}
               {stay ? `Check in tonight ${stay.checkIn} · check out ${stay.checkOut}, 11 AM` : "Tonight"}
-              {guests > 1 ? ` · ${guests} guests` : ""} · pay online
+              {guests > 1 ? ` · ${guests} guests` : ""} · prices exclude the ₹49 booking fee
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -283,6 +288,7 @@ export default function TonightPage() {
                   maxGuests: o.properties.max_guests,
                   latestCheckin: o.latest_checkin,
                   rating: ratings.get(o.properties.id) ?? null,
+                  guests,
                 }}
               />
               </div>
@@ -308,6 +314,7 @@ export default function TonightPage() {
                     normalPrice: p.normal_price,
                     maxGuests: p.max_guests,
                     rating: ratings.get(p.id) ?? null,
+                    guests,
                   }}
                 />
               ))}

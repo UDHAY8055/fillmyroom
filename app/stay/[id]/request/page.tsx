@@ -179,6 +179,13 @@ export default function StayRequestPage() {
                 If the owner declines or doesn&apos;t answer before your check-in day, you get a full refund automatically.
               </p>
             </div>
+            <div className="mt-3 text-sm">
+              <p className="font-semibold">Cancellation</p>
+              <p className="text-muted">
+                Cancel before the owner confirms: full {rupees(total + BOOKING_FEE)} back. After they confirm: {rupees(total)} back
+                (the {rupees(BOOKING_FEE)} booking fee is kept).
+              </p>
+            </div>
           </section>
 
           <section className="py-8">

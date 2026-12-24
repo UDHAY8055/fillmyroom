@@ -1,4 +1,5 @@
 // Shared search helpers: guests and the "open search" event
+import { savedCategory } from "@/lib/categories";
 export type Guests = { adults: number; children: number; infants: number; pets: number };
 
 export const NO_GUESTS: Guests = { adults: 0, children: 0, infants: 0, pets: 0 };
@@ -19,6 +20,8 @@ export function searchUrl(slug: string, g: Guests) {
   const q = new URLSearchParams();
   if (guestCount(g) > 1) q.set("guests", String(guestCount(g)));
   if (g.pets > 0) q.set("pets", "1");
+  const type = savedCategory();
+  if (type !== "all") q.set("type", type);
   const qs = q.toString();
   return `/tonight/${slug}${qs ? `?${qs}` : ""}`;
 }
@@ -35,5 +38,7 @@ export function staysUrl(slug: string, checkin: string, checkout: string, g: Gue
   const q = new URLSearchParams({ checkin, checkout });
   if (guestCount(g) > 1) q.set("guests", String(guestCount(g)));
   if (g.pets > 0) q.set("pets", "1");
+  const type = savedCategory();
+  if (type !== "all") q.set("type", type);
   return `/stays/${slug}?${q.toString()}`;
 }

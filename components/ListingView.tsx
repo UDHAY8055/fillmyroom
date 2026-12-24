@@ -28,6 +28,7 @@ export default function ListingView({
 }) {
   const [rating, setRating] = useState<Rating | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
+  const [backQuery, setBackQuery] = useState("");
   const s = typeStyle(p.property_type);
   const state = findPlace(slugify(p.town))?.state;
   const whole = isWholePlace(p.property_type);
@@ -40,6 +41,9 @@ export default function ListingView({
   useEffect(() => {
     addViewed(p.id);
     fetchRatings([p.id]).then((m) => setRating(m.get(p.id) ?? null));
+    // Keep the search's guest count on the way back to the town page
+    const g = Number(new URLSearchParams(window.location.search).get("guests"));
+    setBackQuery(g > 1 ? `?guests=${g}` : "");
     supabase
       .from("review_summaries")
       .select("summary")
@@ -186,16 +190,16 @@ export default function ListingView({
               <div>
                 <p className="font-semibold">Cancellation</p>
                 <ul className="mt-2 space-y-1.5 text-ink/85">
-                  <li>No charge to cancel</li>
-                  <li>Cancel from your booking page</li>
-                  <li>Please cancel as early as you can</li>
+                  <li>Full refund if you cancel before the host confirms</li>
+                  <li>After the host confirms: room price refunded, ₹49 booking fee kept</li>
+                  <li>Full refund if the host declines or doesn&apos;t answer</li>
                 </ul>
               </div>
             </div>
           </section>
 
           <p className="mt-10 text-sm">
-            <Link href={`/tonight/${slugify(p.town)}`} className="font-semibold underline">
+            <Link href={`/tonight/${slugify(p.town)}${backQuery}`} className="font-semibold underline">
               ← More rooms tonight in {p.town}
             </Link>
           </p>

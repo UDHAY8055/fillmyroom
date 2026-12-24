@@ -56,7 +56,11 @@ export default function StaysPage() {
 
   const [props, setProps] = useState<Prop[] | null>(null);
   const [ratings, setRatings] = useState<Map<string, Rating>>(new Map());
-  const [type, setType] = useState("all");
+  // Category from the header (?type=villa); "all" otherwise
+  const [type, setType] = useState(() => {
+    const t = params.get("type") ?? "";
+    return ["room", "homestay", "farmhouse", "villa"].includes(t) ? t : "all";
+  });
   const [amen, setAmen] = useState<string[]>(wantsPets ? ["pets"] : []);
   const [favOnly, setFavOnly] = useState(false);
   const [sort, setSort] = useState("price");

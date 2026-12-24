@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { nightDate, stayDates } from "@/lib/night";
+import { checkinPassed, nightDate, stayDates } from "@/lib/night";
 import { addTrip } from "@/lib/local";
 import { discount, rupees, typeStyle } from "@/lib/listing";
 import { PROPERTY_FIELDS, type FullProperty } from "@/lib/property";
@@ -53,6 +53,9 @@ export default function BookPage() {
       .then(({ data }) => {
         const o = (data as unknown as Offer) ?? null;
         setOffer(o);
+        // Keep the guest count chosen in the search (within this place's limit)
+        const wanted = Number(new URLSearchParams(window.location.search).get("guests"));
+        if (o && wanted > 1) setGuests(Math.min(wanted, Math.max(1, o.properties.max_guests)));
         if (o) fetchRatings([o.properties.id]).then((m) => setRating(m.get(o.properties.id) ?? null));
       });
   }, [offerId]);
@@ -94,12 +97,19 @@ export default function BookPage() {
     );
   }
 
-  if (offer === null || offer.rooms_left < 1 || offer.offer_date !== nightDate()) {
+  const lateClosed = !!offer && checkinPassed(offer.latest_checkin, offer.offer_date);
+  if (offer === null || offer.rooms_left < 1 || offer.offer_date !== nightDate() || lateClosed) {
     return (
       <main className="max-w-xl mx-auto px-5 py-16 w-full text-center">
         <div className="text-4xl">😕</div>
-        <h1 className="mt-3 text-2xl font-bold">This room is no longer available</h1>
-        <p className="mt-1 text-muted">Someone booked it first, the owner removed it, or that night is over.</p>
+        <h1 className="mt-3 text-2xl font-bold">
+          {lateClosed ? "Check-in has closed for tonight" : "This room is no longer available"}
+        </h1>
+        <p className="mt-1 text-muted">
+          {lateClosed
+            ? `This host only takes guests until ${offer!.latest_checkin}. Try a place with a later check-in.`
+            : "Someone booked it first, the owner removed it, or that night is over."}
+        </p>
         {offer && (
           <Link href={`/stay/${offer.properties.id}`} className="mt-4 inline-block font-semibold underline">
             See the place
@@ -134,7 +144,7 @@ export default function BookPage() {
         </div>
       )}
       <div className="flex justify-between">
-        <span className="underline decoration-dotted" title="Helps us keep FillMyRoom running. Refunded if the host declines.">
+        <span className="underline decoration-dotted" title="Helps us keep FillMyRoom running. Refunded if the host declines or you cancel before they confirm; kept if you cancel after.">
           Booking fee
         </span>
         <span>{rupees(BOOKING_FEE)}</span>
@@ -233,6 +243,13 @@ export default function BookPage() {
                 <p className="text-sm">
                   <span className="font-semibold">Pay {rupees(offer.price + BOOKING_FEE)} securely online</span> with UPI, card or
                   netbanking. If the host can&apos;t confirm your room, you get a full refund automatically.
+                </p>
+              </div>
+              <div className="mt-3 text-sm">
+                <p className="font-semibold">Cancellation</p>
+                <p className="text-muted">
+                  Cancel before the host confirms: full {rupees(offer.price + BOOKING_FEE)} back. After they confirm:{" "}
+                  {rupees(offer.price)} back (the {rupees(BOOKING_FEE)} booking fee is kept).
                 </p>
               </div>
             </section>

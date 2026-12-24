@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { findPlace } from "@/lib/places";
-import { CATEGORIES, CATEGORY_EVENT } from "@/lib/categories";
+import { CATEGORIES, CATEGORY_EVENT, saveCategory } from "@/lib/categories";
 import { OPEN_SEARCH_EVENT, openSearch } from "@/lib/search";
 import SearchBar from "@/components/SearchBar";
 import { fmtRange, isDay } from "@/lib/dates";
@@ -65,6 +65,7 @@ export default function Header() {
     setSearchOpen(false);
     setMenuOpen(false);
     setCategory("all");
+    saveCategory("all"); // the category only carries into the search made right after picking it
   }, [path]);
 
   useEffect(() => {
@@ -77,6 +78,7 @@ export default function Header() {
 
   function pickCategory(v: string) {
     setCategory(v);
+    saveCategory(v);
     try {
       window.dispatchEvent(new CustomEvent(CATEGORY_EVENT, { detail: v }));
     } catch {}

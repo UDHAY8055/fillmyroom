@@ -23,3 +23,16 @@ export function stayDates(night: string) {
 export function todayDate(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 }
+
+// Has this deal's latest check-in time already passed? e.g. ("11:00 PM", "2026-12-01")
+// PM times are on the night's date; AM times (12–5 AM) are the next morning. Call only in effects/handlers.
+export function checkinPassed(latest: string | null | undefined, night: string): boolean {
+  const m = (latest ?? "").match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!m) return false;
+  let h = Number(m[1]) % 12;
+  if (m[3].toUpperCase() === "PM") h += 12;
+  const [y, mo, d] = night.split("-").map(Number);
+  const day = h < 6 ? d + 1 : d; // early-morning check-in belongs to the next calendar day
+  const deadlineUtc = Date.UTC(y, mo - 1, day, h, Number(m[2])) - 5.5 * 3600_000; // IST → UTC
+  return Date.now() > deadlineUtc;
+}

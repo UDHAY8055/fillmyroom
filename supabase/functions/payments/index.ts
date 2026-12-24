@@ -25,6 +25,15 @@ const fail = (error: string, status = 400) => json({ error }, status);
 const tonight = () => new Date(Date.now() - 6 * 3600_000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 const UUID = /^[0-9a-f-]{36}$/i;
 const clean = (s: unknown, max: number) => (typeof s === "string" ? s.trim().slice(0, max) : "");
+// Has a deal's latest check-in ("11:00 PM", "2:00 AM") passed for its night?
+function checkinPassed(latest: string | null, night: string) {
+  const m = (latest ?? "").match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!m) return false;
+  let h = Number(m[1]) % 12;
+  if (m[3].toUpperCase() === "PM") h += 12;
+  const [y, mo, d] = night.split("-").map(Number);
+  return Date.now() > Date.UTC(y, mo - 1, h < 6 ? d + 1 : d, h, Number(m[2])) - 5.5 * 3600_000;
+}
 
 // ---------- Razorpay REST ----------
 async function rzp(path: string, method: "GET" | "POST", body?: unknown) {
@@ -103,13 +112,14 @@ async function startBooking(b: Record<string, unknown>) {
   const g = readGuest(b);
   const { data: offer } = await db
     .from("tonight_offers")
-    .select("id, price, rooms_left, offer_date, properties!inner(name, town, approved, max_guests)")
+    .select("id, price, rooms_left, offer_date, latest_checkin, properties!inner(name, town, approved, max_guests)")
     .eq("id", offerId)
     .maybeSingle();
   // deno-lint-ignore no-explicit-any
   const o = offer as any;
   if (!o || !o.properties.approved || o.rooms_left < 1 || o.offer_date !== tonight()) return fail("This room is no longer available.");
   if (g.guests > o.properties.max_guests) return fail(`This place fits up to ${o.properties.max_guests} guests.`);
+  if (checkinPassed(o.latest_checkin, o.offer_date)) return fail(`Check-in here closed at ${o.latest_checkin}. Please pick a place with a later check-in.`);
 
   const { data: booking, error } = await db
     .from("bookings")

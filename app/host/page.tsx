@@ -20,8 +20,8 @@ const STEPS = [
   },
   {
     icon: "📞",
-    title: "Accept a request, guest pays you",
-    text: "You see the guest's name, phone and arrival time. Accept, call them, and they pay you at check-in.",
+    title: "Accept a paid request",
+    text: "Every request is already paid online. You see the guest's name, phone and arrival time. Accept it and you get the full room price. Don't collect money at check-in.",
   },
 ];
 
@@ -63,8 +63,8 @@ export default function HostPage() {
               Room still empty tonight? Fill it.
             </h1>
             <p className="mt-4 text-lg text-muted">
-              Post tonight&apos;s empty room at up to half price. Travellers arriving late book it, and pay you at the
-              door.
+              Post tonight&apos;s empty room at up to half price. Travellers arriving late book and pay online, and you keep
+              100% of the room price.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link

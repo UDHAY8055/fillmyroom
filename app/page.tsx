@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { POPULAR, slugify, tagline } from "@/lib/places";
-import { nightDate } from "@/lib/night";
+import { checkinPassed, nightDate } from "@/lib/night";
 import { getViewed } from "@/lib/local";
 import { CATEGORIES, CATEGORY_EVENT } from "@/lib/categories";
 import { fetchRatings, type Rating } from "@/lib/ratings";
@@ -142,7 +142,7 @@ export default function Home() {
         .gt("rooms_left", 0)
         .order("price")
         .limit(80);
-      const list = (data ?? []) as unknown as Deal[];
+      const list = ((data ?? []) as unknown as Deal[]).filter((d) => !checkinPassed(d.latest_checkin, night));
       setDeals(list);
 
       // Recently viewed places
@@ -160,7 +160,18 @@ export default function Home() {
       const r = await fetchRatings(Array.from(new Set([...list.map((d) => d.properties.id), ...ids])));
       setRatings(r);
 
+      // Tonight's live deals for the viewed places themselves (they may not be among the cheapest 80)
       const offerBy = new Map(list.map((d) => [d.properties.id, d]));
+      const missing = viewedProps.filter((p) => !offerBy.has(p.id)).map((p) => p.id);
+      if (missing.length) {
+        const { data: vo } = await supabase
+          .from("tonight_offers")
+          .select(select)
+          .eq("offer_date", night)
+          .gt("rooms_left", 0)
+          .in("property_id", missing);
+        for (const d of (vo ?? []) as unknown as Deal[]) if (!checkinPassed(d.latest_checkin, night)) offerBy.set(d.properties.id, d);
+      }
       setViewed(
         viewedProps.map((p) => {
           const d = offerBy.get(p.id);

@@ -20,6 +20,8 @@ export type ListingCardData = {
   maxGuests?: number | null;
   latestCheckin?: string | null;
   rating?: Rating | null;
+  // Guests chosen in the search, carried to the booking page
+  guests?: number;
   // Future dates search: show the total for these nights
   stay?: { checkin: string; checkout: string; nights: number; guests?: number } | null;
 };
@@ -49,11 +51,12 @@ export default function ListingCard({ data, className = "" }: { data: ListingCar
     setIdx(next);
   }
 
+  const g = data.guests && data.guests > 1 ? `?guests=${data.guests}` : "";
   const href = stay
     ? `/stay/${data.propertyId}?checkin=${stay.checkin}&checkout=${stay.checkout}${stay.guests && stay.guests > 1 ? `&guests=${stay.guests}` : ""}`
     : available
-      ? `/book/${data.offerId}`
-      : `/stay/${data.propertyId}`;
+      ? `/book/${data.offerId}${g}`
+      : `/stay/${data.propertyId}${g}`;
 
   return (
     <Link href={href} className={`group block ${className}`}>
