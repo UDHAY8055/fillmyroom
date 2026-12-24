@@ -8,6 +8,7 @@ import { fmtDay, nightsBetween } from "@/lib/dates";
 import { addTrip } from "@/lib/local";
 import { rupees } from "@/lib/listing";
 import PaymentLines from "@/components/PaymentLines";
+import TelegramUpdates from "@/components/TelegramUpdates";
 
 type Res = {
   status: "awaiting_payment" | "pending" | "confirmed" | "rejected" | "cancelled" | "expired";
@@ -179,6 +180,8 @@ export default function ReservationPage() {
           <div className="flex justify-between text-xs text-muted pt-1"><span>Booking ID</span><span>{id.slice(0, 8).toUpperCase()}</span></div>
         </div>
       </div>
+
+      {(r.status === "pending" || (r.status === "confirmed" && !r.started)) && <TelegramUpdates kind="stay" id={id} />}
 
       {/* Review (once a confirmed stay has started) */}
       {r.status === "confirmed" && r.started && !r.reviewed && (

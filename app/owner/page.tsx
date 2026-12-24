@@ -14,6 +14,8 @@ import PlaceSwitcher, { type PlaceSummary } from "./PlaceSwitcher";
 import RequestsInbox from "./RequestsInbox";
 import LocationPicker from "./LocationPicker";
 import Earnings from "./Earnings";
+import TelegramConnect from "./TelegramConnect";
+import Autopilot from "./Autopilot";
 
 const PICK_KEY = "fmr_owner_place";
 
@@ -184,6 +186,11 @@ export default function OwnerPage() {
       </div>
 
       {places.length > 0 && userId && <RequestsInbox key={calKey} ownerId={userId} onOpen={openPlace} />}
+      {places.length > 0 && userId && (
+        <div className="mt-6">
+          <TelegramConnect />
+        </div>
+      )}
 
       {places.length > 0 && (
         <PlaceSwitcher
@@ -359,6 +366,15 @@ export default function OwnerPage() {
                   booked much faster.
                 </p>
               </div>
+            )}
+
+            {property.approved && (
+              <Autopilot
+                key={`auto-${property.id}`}
+                propertyId={property.id}
+                normalPrice={property.normal_price}
+                wholePlace={property.property_type === "farmhouse" || property.property_type === "villa"}
+              />
             )}
 
             {property.approved && (

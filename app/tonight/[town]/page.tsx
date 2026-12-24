@@ -12,6 +12,7 @@ import { fetchRatings, type Rating } from "@/lib/ratings";
 import { openSearch } from "@/lib/search";
 import { pinFor } from "@/lib/geo";
 import MapLayout from "@/components/MapLayout";
+import DealAlert from "@/components/DealAlert";
 import type { Pin } from "@/components/ResultsMap";
 
 type Prop = {
@@ -204,6 +205,8 @@ export default function TonightPage() {
               {guests > 1 ? ` · ${guests} guests` : ""} · pay online
             </p>
           </div>
+          <div className="flex items-center gap-3">
+          <DealAlert town={townName} />
           <label className="flex items-center gap-2 text-sm">
             <span className="text-muted">Sort by</span>
             <select
@@ -218,6 +221,7 @@ export default function TonightPage() {
               ))}
             </select>
           </label>
+          </div>
         </div>
 
         {/* Loading */}

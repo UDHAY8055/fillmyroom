@@ -36,7 +36,11 @@ async function rzp(path: string, method: "GET" | "POST", body?: unknown) {
     signal: AbortSignal.timeout(15000),
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data?.error?.description ?? `Razorpay ${r.status}`);
+  if (!r.ok) {
+    const e = data?.error ?? {};
+    console.error("razorpay", method, path, r.status, JSON.stringify(data));
+    throw new Error([e.description ?? `Razorpay ${r.status}`, e.reason, e.field, e.step].filter((x) => x && x !== "NA").join(" | "));
+  }
   return data;
 }
 
@@ -213,11 +217,15 @@ async function refund(b: Record<string, unknown>) {
   try {
     let refundId = "demo";
     if (pay.mode === "razorpay" && pay.refund_amount > 0) {
-      const r = await rzp(`/payments/${pay.payment_id}/refund`, "POST", {
-        amount: pay.refund_amount * 100,
-        speed: "normal",
-        notes: { reason: pay.refund_note ?? "Refund" },
-      });
+      const rp = await rzp(`/payments/${pay.payment_id}`, "GET");
+      console.log("refund check", pay.payment_id, rp.status, rp.amount, rp.amount_refunded, rp.captured);
+      if (rp.status === "refunded" || rp.amount_refunded >= pay.refund_amount * 100) {
+        await db.from("payments").update({ status: "refunded", refund_id: "already", refunded_at: new Date().toISOString() }).eq("id", payId);
+        return json({ ok: true });
+      }
+      // Full refund: send no amount (Razorpay refunds everything); partial: send the amount
+      const full = pay.refund_amount * 100 >= rp.amount;
+      const r = await rzp(`/payments/${pay.payment_id}/refund`, "POST", full ? {} : { amount: pay.refund_amount * 100 });
       refundId = r.id;
     }
     await db.from("payments").update({ status: "refunded", refund_id: refundId, refunded_at: new Date().toISOString() }).eq("id", payId);
@@ -225,7 +233,7 @@ async function refund(b: Record<string, unknown>) {
   } catch (e) {
     const msg = (e as Error).message;
     console.error("refund:", msg);
-    const permanent = /fully refunded|not captured|invalid|does not exist/i.test(msg);
+    const permanent = /fully refunded|does not exist/i.test(msg);
     await db.from("payments").update({ refund_id: null, ...(permanent ? { status: "refund_failed", refund_note: `${pay.refund_note ?? ""} · ${msg}`.slice(0, 300) } : {}) }).eq("id", payId);
     return fail("Refund will be retried.", 502);
   }

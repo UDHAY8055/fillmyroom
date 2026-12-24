@@ -8,6 +8,7 @@ import { stayDates } from "@/lib/night";
 import { slugify } from "@/lib/places";
 import { addTrip } from "@/lib/local";
 import PaymentLines from "@/components/PaymentLines";
+import TelegramUpdates from "@/components/TelegramUpdates";
 
 type Booking = {
   status: "awaiting_payment" | "pending" | "confirmed" | "rejected" | "cancelled" | "expired";
@@ -259,6 +260,8 @@ export default function BookingStatusPage() {
           </div>
         </div>
       </div>
+
+      {(b.status === "pending" || b.status === "confirmed") && <TelegramUpdates kind="booking" id={id} />}
 
       {/* Review (after a confirmed stay) */}
       {b.status === "confirmed" && !b.reviewed && (

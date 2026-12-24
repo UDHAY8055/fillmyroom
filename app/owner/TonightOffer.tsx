@@ -10,6 +10,7 @@ type Offer = {
   price: number;
   rooms_left: number;
   latest_checkin: string;
+  auto?: boolean;
 };
 
 const CHECKIN_TIMES = ["10:00 PM", "11:00 PM", "11:59 PM", "1:00 AM", "2:00 AM", "3:00 AM", "4:00 AM"];
@@ -42,7 +43,7 @@ export default function TonightOffer({
   useEffect(() => {
     supabase
       .from("tonight_offers")
-      .select("id, price, rooms_left, latest_checkin")
+      .select("id, price, rooms_left, latest_checkin, auto")
       .eq("property_id", propertyId)
       .eq("offer_date", todayIST())
       .limit(1)
@@ -177,6 +178,7 @@ export default function TonightOffer({
           <div>
             <p className={`text-xs font-bold uppercase tracking-wide ${filled ? "text-green-700" : "text-white/80"}`}>
               {filled ? "Filled for tonight 🎉" : "● Live tonight"}
+              {offer.auto && " · 🤖 posted by Autopilot"}
             </p>
             <p className="mt-2">
               <span className="text-3xl font-bold">{rupees(offer.price)}</span>{" "}

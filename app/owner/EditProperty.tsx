@@ -35,6 +35,34 @@ export default function EditProperty({
   const [amenities, setAmenities] = useState<string[]>(property.amenities ?? []);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
+  const [writing, setWriting] = useState(false);
+  const [aiNote, setAiNote] = useState("");
+
+  // AI listing writer: Gemini looks at the photos + details and drafts the description
+  async function writeWithAI() {
+    setWriting(true);
+    setAiNote("");
+    const { data, error } = await supabase.functions.invoke("ai-tools", {
+      body: { action: "describe", property: property.id, notes: description.slice(0, 500) },
+    });
+    setWriting(false);
+    if (error) {
+      let text = "The AI writer is busy right now. Please try again in a minute.";
+      try {
+        text = (await (error as { context?: Response }).context?.json())?.error ?? text;
+      } catch {}
+      setAiNote(text);
+      return;
+    }
+    setDescription(data.description);
+    const added = (data.amenities as string[]).filter((a) => !amenities.includes(a));
+    if (added.length) setAmenities([...amenities, ...added]);
+    setAiNote(
+      `✨ Draft written from ${data.photos_used || "no"} photo${data.photos_used === 1 ? "" : "s"}` +
+        (added.length ? ` · ticked ${added.length} more thing${added.length > 1 ? "s" : ""} you offer` : "") +
+        ". Check it, edit anything, then save."
+    );
+  }
 
   async function openPanel() {
     setOpen(true);
@@ -125,7 +153,17 @@ export default function EditProperty({
           </label>
         </div>
         <label className="block">
-          <span className="text-sm font-semibold">Describe your place</span>
+          <span className="flex items-center justify-between gap-3">
+            <span className="text-sm font-semibold">Describe your place</span>
+            <button
+              type="button"
+              onClick={writeWithAI}
+              disabled={writing}
+              className="text-xs font-semibold rounded-full border border-clay text-clay px-3 py-1.5 hover:bg-clay-light disabled:opacity-60"
+            >
+              {writing ? "Writing…" : "✨ Write with AI"}
+            </button>
+          </span>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -134,6 +172,9 @@ export default function EditProperty({
             placeholder="e.g. Cosy wooden room with a balcony facing the Dhauladhar range, 5 minutes' walk from the bus stand."
             className={`mt-1 ${inputClass}`}
           />
+          <span className="mt-1 block text-xs text-muted">
+            {aiNote || "Tip: jot a few facts (e.g. \"5 min from Mall Road, geyser, balcony\") and tap ✨ Write with AI. It uses your photos too."}
+          </span>
         </label>
         <div>
           <span className="text-sm font-semibold">What do you offer?</span>

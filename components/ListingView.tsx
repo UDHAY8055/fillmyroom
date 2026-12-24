@@ -12,6 +12,7 @@ import { isWholePlace, typeStyle } from "@/lib/listing";
 import { fetchRatings, type Rating } from "@/lib/ratings";
 import { addViewed } from "@/lib/local";
 import type { FullProperty } from "@/lib/property";
+import { supabase } from "@/lib/supabase";
 
 // Airbnb-style listing page body. The booking box is passed in from the page.
 export default function ListingView({
@@ -26,6 +27,7 @@ export default function ListingView({
   bookingBox: React.ReactNode;
 }) {
   const [rating, setRating] = useState<Rating | null>(null);
+  const [summary, setSummary] = useState<string | null>(null);
   const s = typeStyle(p.property_type);
   const state = findPlace(slugify(p.town))?.state;
   const whole = isWholePlace(p.property_type);
@@ -38,6 +40,12 @@ export default function ListingView({
   useEffect(() => {
     addViewed(p.id);
     fetchRatings([p.id]).then((m) => setRating(m.get(p.id) ?? null));
+    supabase
+      .from("review_summaries")
+      .select("summary")
+      .eq("property_id", p.id)
+      .maybeSingle()
+      .then(({ data }) => setSummary((data?.summary as string) ?? null));
   }, [p.id]);
 
   return (
@@ -84,6 +92,13 @@ export default function ListingView({
             <p className="mt-3 font-semibold">
               {rating && rating.count > 0 ? `★ ${rating.avg.toFixed(2)} · ${rating.count} review${rating.count > 1 ? "s" : ""}` : "★ New"}
             </p>
+          )}
+
+          {summary && (
+            <div className="mt-4 rounded-2xl bg-clay-light/50 px-4 py-3">
+              <p className="text-xs font-semibold text-clay">✨ What guests say · AI summary of reviews</p>
+              <p className="mt-1 text-sm">{summary}</p>
+            </div>
           )}
 
           <div className="mt-6 border-t border-line pt-6 flex items-center gap-4">
