@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import BottomNav from "@/components/BottomNav";
+import StayAssistant from "@/components/StayAssistant";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -63,6 +64,9 @@ export default function RootLayout({
         <Footer />
         <Suspense fallback={null}>
           <BottomNav />
+        </Suspense>
+        <Suspense fallback={null}>
+          <StayAssistant />
         </Suspense>
       </body>
     </html>

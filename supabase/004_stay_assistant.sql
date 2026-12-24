@@ -1,0 +1,4 @@
+-- Applied via Supabase connector (migration: assistant_usage)
+-- "Ask FillMyRoom" AI assistant: Edge Function supabase/functions/stay-assistant (verify_jwt off, CORS open).
+-- assistant_usage counts messages per hashed visitor per day (40/visitor, AI pauses above 1500/day overall).
+-- Secrets: GEMINI_API_KEY (optional; without it a keyword reader is used), GEMINI_MODEL (optional override).
