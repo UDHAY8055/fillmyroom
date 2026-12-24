@@ -14,6 +14,7 @@ import { openSearch } from "@/lib/search";
 import { pinFor } from "@/lib/geo";
 import { rupees } from "@/lib/listing";
 import MapLayout from "@/components/MapLayout";
+import { readFilters, writeFilters } from "@/lib/filterUrl";
 import type { Pin } from "@/components/ResultsMap";
 
 type Prop = {
@@ -56,23 +57,15 @@ export default function StaysPage() {
 
   const [props, setProps] = useState<Prop[] | null>(null);
   const [ratings, setRatings] = useState<Map<string, Rating>>(new Map());
-  // Category from the header (?type=villa); "all" otherwise
-  const [type, setType] = useState(() => {
-    const t = params.get("type") ?? "";
-    return ["room", "homestay", "farmhouse", "villa"].includes(t) ? t : "all";
-  });
-  // Keep ?type= in the address in step with the filter, so a refresh shows the same results
+  // Filters come from the address, so refresh / back keeps them (see lib/filterUrl)
+  const [initial] = useState(() => readFilters(new URLSearchParams(params.toString()), wantsPets));
+  const [type, setType] = useState(initial.type);
+  const [amen, setAmen] = useState<string[]>(initial.amen);
+  const [favOnly, setFavOnly] = useState(initial.fav);
+  const [sort, setSort] = useState(initial.sort);
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    if ((q.get("type") ?? "all") === type) return;
-    if (type === "all") q.delete("type");
-    else q.set("type", type);
-    const qs = q.toString();
-    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
-  }, [type]);
-  const [amen, setAmen] = useState<string[]>(wantsPets ? ["pets"] : []);
-  const [favOnly, setFavOnly] = useState(false);
-  const [sort, setSort] = useState("price");
+    writeFilters({ type, amen, maxPrice: 0, fav: favOnly, sort });
+  }, [type, amen, favOnly, sort]);
   const [pastDates, setPastDates] = useState(false);
 
   useEffect(() => {

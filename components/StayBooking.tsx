@@ -32,6 +32,17 @@ export default function StayBooking({
   const [start, setStart] = useState<string | null>(isDay(initial?.checkin) ? initial!.checkin! : null);
   const [end, setEnd] = useState<string | null>(isDay(initial?.checkout) ? initial!.checkout! : null);
   const [guests, setGuests] = useState(Math.min(Math.max(1, initial?.guests ?? 1), Math.max(1, maxGuests)));
+
+  // Keep ?guests= in step with the guest picker (header search, back links and refresh use it)
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const now = Number(q.get("guests")) || 1;
+    if (now === guests) return;
+    if (guests > 1) q.set("guests", String(guests));
+    else q.delete("guests");
+    const qs = q.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+  }, [guests]);
   const [unavailable, setUnavailable] = useState<Set<string>>(new Set());
   const [calOpen, setCalOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);

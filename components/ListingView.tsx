@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import PhotoGallery from "@/components/PhotoGallery";
 import HeartButton from "@/components/HeartButton";
@@ -13,6 +14,7 @@ import { fetchRatings, type Rating } from "@/lib/ratings";
 import { addViewed } from "@/lib/local";
 import type { FullProperty } from "@/lib/property";
 import { supabase } from "@/lib/supabase";
+import { lastSearch } from "@/lib/filterUrl";
 
 // Airbnb-style listing page body. The booking box is passed in from the page.
 export default function ListingView({
@@ -28,7 +30,7 @@ export default function ListingView({
 }) {
   const [rating, setRating] = useState<Rating | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
-  const [backQuery, setBackQuery] = useState("");
+  const router = useRouter();
   const s = typeStyle(p.property_type);
   const state = findPlace(slugify(p.town))?.state;
   const whole = isWholePlace(p.property_type);
@@ -41,9 +43,6 @@ export default function ListingView({
   useEffect(() => {
     addViewed(p.id);
     fetchRatings([p.id]).then((m) => setRating(m.get(p.id) ?? null));
-    // Keep the search's guest count on the way back to the town page
-    const g = Number(new URLSearchParams(window.location.search).get("guests"));
-    setBackQuery(g > 1 ? `?guests=${g}` : "");
     supabase
       .from("review_summaries")
       .select("summary")
@@ -199,7 +198,17 @@ export default function ListingView({
           </section>
 
           <p className="mt-10 text-sm">
-            <Link href={`/tonight/${slugify(p.town)}${backQuery}`} className="font-semibold underline">
+            <Link
+              href={`/tonight/${slugify(p.town)}`}
+              onClick={(e) => {
+                // Back to the same search: its filters plus the guest count picked on this page
+                e.preventDefault();
+                const path = `/tonight/${slugify(p.town)}`;
+                const g = Number(new URLSearchParams(window.location.search).get("guests")) || 1;
+                router.push(path + lastSearch(path, g));
+              }}
+              className="font-semibold underline"
+            >
               ← More rooms tonight in {p.town}
             </Link>
           </p>

@@ -44,6 +44,18 @@ export default function BookPage() {
   const [rating, setRating] = useState<Rating | null>(null);
   const demo = useDemoPay();
 
+  // Keep ?guests= in step with the guest picker (header search, back links and refresh use it)
+  useEffect(() => {
+    if (!offer) return; // wait until the guest count from the link has been applied
+    const q = new URLSearchParams(window.location.search);
+    const now = Number(q.get("guests")) || 1;
+    if (now === guests) return;
+    if (guests > 1) q.set("guests", String(guests));
+    else q.delete("guests");
+    const qs = q.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+  }, [guests, offer]);
+
   useEffect(() => {
     supabase
       .from("tonight_offers")

@@ -13,6 +13,7 @@ import { openSearch } from "@/lib/search";
 import { pinFor } from "@/lib/geo";
 import MapLayout from "@/components/MapLayout";
 import DealAlert from "@/components/DealAlert";
+import { readFilters, writeFilters } from "@/lib/filterUrl";
 import { tonightStatuses, type TonightStatus } from "@/lib/tonightStatus";
 import type { Pin } from "@/components/ResultsMap";
 
@@ -72,24 +73,16 @@ export default function TonightPage() {
   const [statuses, setStatuses] = useState<Map<string, TonightStatus>>(new Map());
   const [others, setOthers] = useState<Prop[]>([]);
   const [ratings, setRatings] = useState<Map<string, Rating>>(new Map());
-  // Category from the header (?type=villa); "all" otherwise
-  const [type, setType] = useState(() => {
-    const t = params.get("type") ?? "";
-    return ["room", "homestay", "farmhouse", "villa"].includes(t) ? t : "all";
-  });
-  // Keep ?type= in the address in step with the filter, so a refresh shows the same results
+  // Filters come from the address, so refresh / back keeps them (see lib/filterUrl)
+  const [initial] = useState(() => readFilters(new URLSearchParams(params.toString()), wantsPets));
+  const [type, setType] = useState(initial.type);
+  const [maxPrice, setMaxPrice] = useState(initial.maxPrice); // 0 = any
+  const [amen, setAmen] = useState<string[]>(initial.amen);
+  const [favOnly, setFavOnly] = useState(initial.fav);
+  const [sort, setSort] = useState(initial.sort);
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    if ((q.get("type") ?? "all") === type) return;
-    if (type === "all") q.delete("type");
-    else q.set("type", type);
-    const qs = q.toString();
-    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
-  }, [type]);
-  const [maxPrice, setMaxPrice] = useState(0); // 0 = any
-  const [amen, setAmen] = useState<string[]>(wantsPets ? ["pets"] : []);
-  const [favOnly, setFavOnly] = useState(false);
-  const [sort, setSort] = useState("price");
+    writeFilters({ type, amen, maxPrice, fav: favOnly, sort });
+  }, [type, amen, maxPrice, favOnly, sort]);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
