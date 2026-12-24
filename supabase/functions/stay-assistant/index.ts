@@ -144,8 +144,8 @@ function keywordFilters(text: string, prev: Filters): Filters {
     t.match(/(?:rs\.?|inr|₹)\s*(\d[\d,]*)\s*(k)?/);
   if (b) f.max_price = +b[1].replace(/,/g, "") * (b[2] ? 1000 : 1);
   if (/\b(cheap|cheapest|budget|low cost|sasta)\b/.test(t) && !b) f.max_price = f.max_price ?? 1500;
-  const types = TYPES.filter((x) => t.includes(x));
-  if (/\b(hotel|room)s?\b/.test(t) && !types.length) types.push("room");
+  const types = TYPES.filter((x) => x !== "room" && t.includes(x));
+  if (/\b(hotel|private room|just a room|only a room)s?\b/.test(t) && !types.length) types.push("room");
   if (types.length) f.types = types;
   const am: Record<string, RegExp> = {
     wifi: /wi-?fi|internet/, parking: /parking|car|bike/, pets: /pet|dog|cat/, ac: /\bac\b|air ?con/,
@@ -206,7 +206,7 @@ async function pickModels(): Promise<string[]> {
   const other = names
     .filter((n) => /flash/.test(n) && !/image|tts|audio|live|embedding|thinking/.test(n))
     .sort((a, b) => ver(b) - ver(a));
-  const list = [...(fixed ? [fixed] : []), ...plain, ...lite, ...other, "gemini-2.0-flash"];
+  const list = [...(fixed ? [fixed] : []), ...lite, ...plain, ...other, "gemini-2.0-flash-lite", "gemini-2.0-flash"]; // lite first: fastest
   modelCache = [...new Set(list)].slice(0, 5);
   return modelCache;
 }
@@ -237,7 +237,7 @@ async function gemini(
           ...(asJson ? { responseMimeType: "application/json" } : {}),
         },
       }),
-      signal: AbortSignal.timeout(Math.min(left, asJson ? 9000 : 7000)),
+      signal: AbortSignal.timeout(Math.min(left, 6500)),
     });
     } catch (e) {
       lastErr = `${model}: ${(e as Error).name === "TimeoutError" ? "timed out" : (e as Error).message}`;
@@ -389,8 +389,11 @@ function templateReply(f: Filters, cards: Card[], expanded: { from: string; town
   if (!cards.length) {
     return `I couldn't find anything in ${f.place} ${when}${f.max_price ? ` under ${rupees(f.max_price)}` : ""}. Try a higher budget, fewer filters, or another date.`;
   }
-  const near = expanded ? ` ${f.place} itself is nearly full, so I've added stays in ${expanded.towns.join(", ")} close by.` : "";
-  return `Here ${cards.length === 1 ? "is 1 option" : `are ${cards.length} options`} in ${f.place} ${when}${f.max_price ? ` under ${rupees(f.max_price)} a night` : ""}, cheapest first.${near} Tap one to book.`;
+  const inTown = cards.filter((c) => c.town === f.place).length;
+  const near = expanded
+    ? ` ${inTown ? `Only ${inTown} in ${f.place} itself match` : `Nothing in ${f.place} itself matches`}, so I've added stays close by in ${expanded.towns.join(", ")}.`
+    : "";
+  return `Here ${cards.length === 1 ? "is 1 option" : `are ${cards.length} options`} ${expanded ? "around" : "in"} ${f.place} ${when}${f.max_price ? ` under ${rupees(f.max_price)} a night` : ""}, cheapest first.${near} Tap one to book.`;
 }
 
 async function aiReply(
@@ -407,7 +410,7 @@ async function aiReply(
     results: cards.map((c) => ({ name: c.name, town: c.town, type: c.type, price: c.priceLabel, note: c.note, rating: c.rating })),
   };
   return await gemini(
-    `You are "Ask FillMyRoom", a warm, concise stay assistant for late travellers in North India. Write 1–3 short sentences (max 60 words) replying to the traveller based ONLY on the JSON facts. The listing cards are shown under your message, so don't repeat every price; highlight the best pick or two and mention any useful detail (late check-in, nearby town). If results are empty, say so kindly and suggest one concrete change (budget, nearby town, dates). Never invent listings, prices or facts. Use ₹. No markdown.`,
+    `You are "Ask FillMyRoom", a warm, concise stay assistant for late travellers in North India. Write 1–3 short sentences (max 60 words) replying to the traveller based ONLY on the JSON facts. The listing cards are shown under your message, so don't repeat every price; highlight the best pick or two and mention any useful detail (late check-in, nearby town). If results are empty, say so kindly and suggest one concrete change (budget, nearby town, dates). Never invent listings, prices or facts. Start directly with the useful part (no "Welcome", "Hi", "Great news" or similar openers), and answer in the same language style the traveller used (English, Hindi or Hinglish). Use ₹. No markdown.`,
     [{ role: "user", parts: [{ text: JSON.stringify(facts) }] }],
     false,
     deadline
@@ -460,7 +463,7 @@ Deno.serve(async (req) => {
         extractPrompt(prev),
         messages.map((m) => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] })),
         true,
-        started + 11000
+        started + 14000
       );
       const jsonText = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
       const x = JSON.parse(jsonText);
@@ -522,7 +525,7 @@ Deno.serve(async (req) => {
   let reply = templateReply(f, cards, expanded, placeKnown);
   if (ai && placeKnown) {
     try {
-      const r = await aiReply(last.text, f, cards, expanded, started + 19000);
+      const r = await aiReply(last.text, f, cards, expanded, started + 22000);
       if (r) reply = r;
     } catch (e) {
       console.error("reply failed:", (e as Error).message);
