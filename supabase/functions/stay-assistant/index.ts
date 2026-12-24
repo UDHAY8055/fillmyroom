@@ -164,41 +164,81 @@ function keywordFilters(text: string, prev: Filters): Filters {
   return f;
 }
 
+// Keyword reader + simple answers to common questions
+function keywordAll(text: string, prev: Filters): { f: Filters; intent: string; answer: string | null } {
+  const f = keywordFilters(text, prev);
+  const t = text.toLowerCase();
+  if (placeInText(text)) return { f, intent: "search", answer: null };
+  const A: [RegExp, string][] = [
+    [/\b(pay|payment|upi|card|cash|advance)\b/, "You book online and pay at the property, so no card or advance is needed."],
+    [/\b(cancel|refund)\b/, "You can cancel from your booking page anytime before you arrive. Nothing is charged online, so there's no refund to wait for."],
+    [/check.?in|reach late|late arrival|after.*(time|midnight)|arrive late/, "Each deal shows the host's latest check-in time. If you'll be later than that, call the host (their number appears once they confirm), or pick a place with a later check-in. A night runs until 6 AM, and check-out is 11 AM."],
+    [/check.?out/, "Check-out is 11 AM. A night runs until 6 AM, so a 2 AM booking counts as the previous night."],
+    [/\b(host|list my|my property|my hotel|my homestay|owner)\b/, "Hosts list for free: tap \"Become a host\", add your place, then post tonight's empty rooms at a discount whenever you like."],
+    [/\b(future|advance|next week|planned|dates)\b/, "For future dates, switch the search to Dates. You send a request at the host's usual price, and the host accepts or declines."],
+  ];
+  for (const [re, ans] of A) if (re.test(t)) return { f, intent: "question", answer: ans + " Where are you headed?" };
+  return { f, intent: "search", answer: null };
+}
+
 // ---------- Gemini ----------
-let modelCache: string | null = null;
-async function pickModel(): Promise<string> {
+let modelCache: string[] | null = null;
+// Gemini models to try, best first: newest plain "gemini-X.Y-flash", then other flash models
+async function pickModels(): Promise<string[]> {
   const fixed = Deno.env.get("GEMINI_MODEL");
-  if (fixed) return fixed;
   if (modelCache) return modelCache;
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {
-    headers: { "x-goog-api-key": GEMINI_KEY },
-  });
-  const data = await r.json();
-  const names: string[] = (data.models ?? [])
-    .filter((m: { supportedGenerationMethods?: string[] }) => m.supportedGenerationMethods?.includes("generateContent"))
-    .map((m: { name: string }) => m.name.replace("models/", ""));
-  // newest plain "gemini-X.Y-flash" (not lite / preview / image / tts), else any flash
+  let names: string[] = [];
+  try {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {
+      headers: { "x-goog-api-key": GEMINI_KEY },
+    });
+    const data = await r.json();
+    names = (data.models ?? [])
+      .filter((m: { supportedGenerationMethods?: string[] }) => m.supportedGenerationMethods?.includes("generateContent"))
+      .map((m: { name: string }) => m.name.replace("models/", ""));
+  } catch {
+    // fall through to defaults
+  }
   const ver = (n: string) => parseFloat(n.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? "0");
   const plain = names.filter((n) => /^gemini-[\d.]+-flash$/.test(n)).sort((a, b) => ver(b) - ver(a));
-  const anyFlash = names.filter((n) => /flash/.test(n) && !/lite|image|tts|audio|live|embedding/.test(n)).sort((a, b) => ver(b) - ver(a));
-  modelCache = plain[0] ?? anyFlash[0] ?? "gemini-2.0-flash";
+  const lite = names.filter((n) => /^gemini-[\d.]+-flash-lite$/.test(n)).sort((a, b) => ver(b) - ver(a));
+  const other = names
+    .filter((n) => /flash/.test(n) && !/image|tts|audio|live|embedding|thinking/.test(n))
+    .sort((a, b) => ver(b) - ver(a));
+  const list = [...(fixed ? [fixed] : []), ...plain, ...lite, ...other, "gemini-2.0-flash"];
+  modelCache = [...new Set(list)].slice(0, 5);
   return modelCache;
 }
 
+// Calls Gemini; if a model is busy or missing, tries the next one
 async function gemini(system: string, contents: { role: string; parts: { text: string }[] }[], asJson: boolean): Promise<string> {
-  const model = await pickModel();
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents,
-      generationConfig: { temperature: asJson ? 0.1 : 0.6, maxOutputTokens: asJson ? 400 : 220, ...(asJson ? { responseMimeType: "application/json" } : {}) },
-    }),
-  });
-  if (!r.ok) throw new Error(`gemini ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const data = await r.json();
-  return (data.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
+  const models = await pickModels();
+  let lastErr = "";
+  for (const model of models.slice(0, 3)) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents,
+        generationConfig: {
+          temperature: asJson ? 0.1 : 0.6,
+          maxOutputTokens: asJson ? 400 : 220,
+          ...(asJson ? { responseMimeType: "application/json" } : {}),
+        },
+      }),
+    });
+    if (r.ok) {
+      const data = await r.json();
+      const text = (data.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
+      if (text) return text;
+      lastErr = `${model}: empty reply`;
+      continue;
+    }
+    lastErr = `${model} ${r.status}: ${(await r.text()).slice(0, 160)}`;
+    if (![404, 429, 500, 503].includes(r.status)) break; // key or request problem: don't keep trying
+  }
+  throw new Error(lastErr);
 }
 
 const FAQ = `About FillMyRoom (use only these facts when answering questions):
@@ -414,15 +454,10 @@ Deno.serve(async (req) => {
       ai = true;
     } catch (e) {
       console.error("extract failed, using keywords:", (e as Error).message);
-      f = keywordFilters(last.text, prev);
+      ({ f, intent, answer } = keywordAll(last.text, prev));
     }
   } else {
-    f = keywordFilters(last.text, prev);
-    if (/\b(pay|payment|cancel|refund|check.?in|check.?out|how (does|do)|host|list my)\b/i.test(last.text) && !placeInText(last.text)) {
-      intent = "question";
-      answer =
-        "On FillMyRoom you book online and pay at the property, so no card is needed. A night runs until 6 AM, check-out is 11 AM, and you can cancel from your booking page. Hosts can list for free via \"Become a host\". Where are you headed tonight?";
-    }
+    ({ f, intent, answer } = keywordAll(last.text, prev));
   }
 
   // Sanity on dates: must be future, in order, max 30 nights; else fall back to tonight
